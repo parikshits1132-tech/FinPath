@@ -3,6 +3,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth";
 
 const links = [
+  { to: "/dashboard", label: "Dashboard", hint: "Your money at a glance" },
   { to: "/accounts", label: "Accounts", hint: "Balances & cards" },
   { to: "/transactions", label: "Transactions", hint: "Categorise & review" },
   { to: "/budgets", label: "Budgets", hint: "Monthly limits" },

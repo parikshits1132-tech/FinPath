@@ -1,9 +1,10 @@
-"""FinPath monthly pipeline DAG: ``monthly_snapshot -> dbt_run -> dq_placeholder``.
+"""FinPath monthly pipeline DAG: ``monthly_snapshot -> dbt_run -> dq_expectations``.
 
 Each step is executed in its own isolated container image through ``DockerOperator``
 (the API backend image for the Python jobs, the dedicated dbt image for
-transformations), so the scheduler never runs domain or transformation code
-in-process. Image and network names are overridable via environment variables.
+transformations, and the Great Expectations image for the data-quality gate), so
+the scheduler never runs domain, transformation, or data-quality code in-process.
+Image and network names are overridable via environment variables.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from airflow.providers.docker.operators.docker import DockerOperator
 DAG_ID = "finpath_monthly"
 BACKEND_IMAGE = os.getenv("FINPATH_BACKEND_IMAGE", "finpath-backend:latest")
 DBT_IMAGE = os.getenv("FINPATH_DBT_IMAGE", "finpath-dbt:latest")
+GE_IMAGE = os.getenv("FINPATH_GE_IMAGE", "finpath-ge:latest")
 DOCKER_NETWORK = os.getenv("FINPATH_DOCKER_NETWORK", "finpath_default")
 DOCKER_URL = os.getenv("FINPATH_DOCKER_URL", "unix://var/run/docker.sock")
 
@@ -90,10 +92,9 @@ with DAG(
         mount_tmp_dir=False,
     )
 
-    dq_placeholder = DockerOperator(
-        task_id="dq_placeholder",
-        image=BACKEND_IMAGE,
-        command="python -m app.jobs.dq_placeholder",
+    dq_expectations = DockerOperator(
+        task_id="dq_expectations",
+        image=GE_IMAGE,
         environment=PIPELINE_ENV,
         network_mode=DOCKER_NETWORK,
         docker_url=DOCKER_URL,
@@ -101,4 +102,4 @@ with DAG(
         mount_tmp_dir=False,
     )
 
-    monthly_snapshot >> dbt_run >> dq_placeholder
+    monthly_snapshot >> dbt_run >> dq_expectations

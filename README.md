@@ -29,7 +29,7 @@ Personal finance, cash flow, and net worth intelligence platform (India-first, I
 
 API docs are available at `http://localhost:8000/docs`, health check at `http://localhost:8000/api/v1/health`, and the web UI at `http://localhost:5173`. The S3 object-store console is at `http://localhost:9001` (`minioadmin` / `minioadmin`). Local development uses RustFS (Apache-2.0, S3-compatible) because MinIO's public images and binaries were withdrawn in 2026; the storage adapter remains S3/MinIO-compatible.
 
-## Implemented API (Sprints 1–4)
+## Implemented API (Sprints 1–5)
 
 | Area | Endpoints |
 |---|---|
@@ -41,17 +41,22 @@ API docs are available at `http://localhost:8000/docs`, health check at `http://
 | Budgets | `GET/POST /api/v1/budgets?month=YYYY-MM-01`, `PATCH/DELETE /api/v1/budgets/{id}` (spend, remaining, variance) |
 | Assets & liabilities | `GET/POST/PATCH/DELETE /api/v1/assets/{id}`, `GET/POST/PATCH/DELETE /api/v1/liabilities/{id}` |
 | Net worth | `GET /api/v1/net-worth?months=12` (snapshot series + trend), `POST /api/v1/net-worth/build` (`backfill_estimated`, `months`) |
+| CSV exports | `GET /api/v1/exports/transactions.csv`, `net-worth.csv`, `budgets.csv?month=YYYY-MM-01`, `accounts.csv`, `assets.csv`, `liabilities.csv` |
+| Observability | `GET /metrics` (Prometheus text exposition: request rate/latency, import failures, open row errors, snapshot freshness) |
 
 Money is always serialised as a fixed 4-decimal string (for example `"12000.2500"`) to avoid floating-point loss. Raw uploads and parsed `rows.parquet` files are archived in S3-compatible object storage (RustFS locally) under `raw/{user_id}/{batch_id}/` and `parsed/{user_id}/{batch_id}/`.
 
+The `exports/*.csv` endpoints (Sprint 5) reuse the same filters and `Decimal` maths as the JSON API, streaming a `text/csv` attachment with money rendered as fixed 4-decimal strings. `GET /metrics` is served for Prometheus scraping and is excluded from the OpenAPI schema.
+
 Imported transactions are categorised deterministically by the user's keyword rules. Rows that look like own-account or credit-card bill payments are flagged `is_transfer` and excluded from cash flow and budget spend, while still being reported separately.
 
-## Web UI (Sprints 3–4)
+## Web UI (Sprints 3–5)
 
 The React + TypeScript app lives in `frontend/` and runs on Vite at `http://localhost:5173`:
 
 | Route | Purpose |
 |---|---|
+| `/dashboard` | Unified overview (index route): net worth and cash-flow KPIs, spending by category, budget utilisation, 12-month net worth trend, recent transactions, and CSV export buttons |
 | `/login` | Sign in or create an account (JWT access + refresh tokens) |
 | `/accounts` | Create, edit, archive, and safely delete accounts; derived balances and credit-card totals |
 | `/transactions` | Month/account/category/direction/transfer filters, search, pagination, inline categorisation, and transfer toggling |
@@ -67,21 +72,43 @@ docker compose build frontend
 docker compose run --rm frontend npm run build
 ```
 
-## Net Worth & Data Pipeline (Sprint 4)
+## Net Worth & Data Pipeline (Sprints 4–5)
 
 The net worth builder is **forward-only**: `POST /api/v1/net-worth/build` always writes the current month truthfully, and with `backfill_estimated=true` it also fills the trailing months as flagged `is_estimated=true` rows (existing months are never overwritten). Credit-card balances live only in `financial_accounts`, so card debt is counted once via `accounts_debt_total` and never double-counted with `liabilities` (which forbids the `credit_card` type).
 
 Analytics and orchestration run under the **Full Stack (`pipeline`) profile**, in isolated runner containers separate from the API runtime:
 
 - `dbt/` — dbt Core project (staging views plus `dim_date`, `fact_cash_flow`, `fact_net_worth` marts) executing in the dedicated `finpath-dbt` image, connecting as the RLS-bypassing owner role and publishing to the `analytics` schema.
-- `airflow/` — the `finpath_monthly` DAG (schedule `0 2 1 * *`) chains `monthly_snapshot -> dbt_run -> dq_placeholder` through `DockerOperator`, so the scheduler never runs domain or transform code in-process. `dq_placeholder` is the Sprint 5 Great Expectations placeholder that fails the run on net worth identity violations.
+- `great_expectations/` — the data-quality gate in the dedicated `finpath-ge` image. `run_checks.py` loads `financial_transactions` and `net_worth_snapshots` into pandas and validates them with Great Expectations 1.x (non-null keys, allowed enum values, positive amounts, unique `user_id`+`fingerprint` / `user_id`+`snapshot_month`, and the `total_assets - total_liabilities - net_worth` identity within ±0.0001). It exits non-zero on any failed expectation, failing the DAG run.
+- `airflow/` — the `finpath_monthly` DAG (schedule `0 2 1 * *`) chains `monthly_snapshot -> dbt_run -> dq_expectations` through `DockerOperator`, so the scheduler never runs domain, transform, or data-quality code in-process.
 
 ```powershell
-docker compose --profile pipeline up -d --build   # core stack + Airflow (LocalExecutor) + dbt runner
+docker compose --profile pipeline up -d --build   # core stack + Airflow (LocalExecutor) + dbt + Great Expectations runners
 docker compose --profile pipeline run --rm dbt    # run dbt manually (add `test` to run data tests)
+docker compose --profile pipeline run --rm great_expectations   # run the data-quality gate manually
 ```
 
 The Airflow webserver is at `http://localhost:8080` (`airflow` / `airflow` by default; override with `AIRFLOW_USERNAME` / `AIRFLOW_PASSWORD`). Pipeline connections are configurable via `BATCH_DATABASE_URL` and the `DBT_*` variables in `.env`.
+
+## Monitoring (Sprint 5)
+
+The `monitoring` Compose profile adds Prometheus and Grafana, pre-provisioned from `monitoring/`:
+
+- `prometheus` scrapes the backend `GET /metrics` endpoint every 15s (import failures, open row errors, transaction/snapshot volume, and the age of the newest net worth snapshot are refreshed from PostgreSQL on each scrape using the RLS-bypassing owner connection).
+- `grafana` ships the **FinPath Overview** dashboard (API request rate per route, p95 API latency, import failures, open import row errors, age of the latest snapshot, and transactions ingested) with the Prometheus datasource provisioned as code.
+
+```powershell
+docker compose --profile monitoring up -d   # core stack + Prometheus + Grafana
+```
+
+Prometheus is at `http://localhost:9090` and Grafana at `http://localhost:3000` (`admin` / `grafana` by default; override with `GRAFANA_USERNAME` / `GRAFANA_PASSWORD`).
+
+## Compose RAM Profiles
+
+| Profile | Services | Host Docker/WSL2 budget | Verification |
+|---|---|---|---|
+| **Core (default)** | `postgres`, `objectstore`, `backend`, `frontend` | **4 GB** | `.\scripts\verify-ram.ps1 -Profile core` |
+| **Full Stack (`pipeline`, `monitoring`)** | Core + `airflow` + `dbt` + `great_expectations` + `prometheus` + `grafana` | **6 GB** | `.\scripts\verify-ram.ps1 -Profile full` |
 
 ## Documentation
 - [Sprint Plan & RAM Profiles](docs/sprint_plan.md)

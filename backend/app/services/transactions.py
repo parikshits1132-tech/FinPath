@@ -207,6 +207,46 @@ async def list_transactions(
     )
 
 
+async def export_transactions(
+    session: AsyncSession,
+    user_id: UUID,
+    *,
+    account_id: UUID | None = None,
+    category_id: UUID | None = None,
+    direction: str | None = None,
+    is_transfer: bool | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    search: str | None = None,
+    limit: int = 50000,
+) -> list[TransactionRead]:
+    """Return filtered transactions (unpaginated) for CSV export."""
+    conditions = _filters(
+        user_id=user_id,
+        account_id=account_id,
+        category_id=category_id,
+        direction=direction,
+        is_transfer=is_transfer,
+        date_from=date_from,
+        date_to=date_to,
+        search=search,
+    )
+    stmt = (
+        _transaction_query()
+        .where(*conditions)
+        .order_by(
+            FinancialTransaction.transaction_date.desc(),
+            FinancialTransaction.created_at.desc(),
+        )
+        .limit(limit)
+    )
+    rows = (await session.execute(stmt)).all()
+    return [
+        _to_read(transaction, account_name, category_name, category_kind)
+        for transaction, account_name, category_name, category_kind in rows
+    ]
+
+
 async def get_transaction(
     session: AsyncSession, user_id: UUID, transaction_id: UUID
 ) -> TransactionRead | None:

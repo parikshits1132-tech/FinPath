@@ -2,19 +2,33 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+import logging
+import time
+
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.accounts import router as accounts_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.budgets import router as budgets_router
 from app.api.v1.categories import router as categories_router
+from app.api.v1.exports import router as exports_router
 from app.api.v1.health import router as health_router
 from app.api.v1.imports import router as imports_router
 from app.api.v1.networth import router as networth_router
 from app.api.v1.portfolio import assets_router, liabilities_router
 from app.api.v1.transactions import cashflow_router, transactions_router
+from app.core import metrics
 from app.core.config import get_settings
+
+logger = logging.getLogger("finpath.metrics")
+
+
+def _path_template(request: Request) -> str:
+    """Return the matched route template (low cardinality) or the raw path."""
+    route = request.scope.get("route")
+    path = getattr(route, "path", None)
+    return path if isinstance(path, str) else request.url.path
 
 
 def create_app() -> FastAPI:
@@ -32,6 +46,37 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def prometheus_middleware(request: Request, call_next):  # type: ignore[no-untyped-def]
+        """Record request count and latency per route template and status."""
+        method = request.method
+        start = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            metrics.REQUEST_COUNT.labels(
+                method=method, path=_path_template(request), status="500"
+            ).inc()
+            raise
+        duration = time.perf_counter() - start
+        path = _path_template(request)
+        metrics.REQUEST_COUNT.labels(
+            method=method, path=path, status=str(response.status_code)
+        ).inc()
+        metrics.REQUEST_LATENCY.labels(method=method, path=path).observe(duration)
+        return response
+
+    @app.get("/metrics", include_in_schema=False)
+    async def prometheus_metrics() -> Response:
+        """Expose Prometheus metrics, refreshing database-backed gauges first."""
+        try:
+            await metrics.refresh_gauges()
+        except Exception:  # pragma: no cover - never fail a scrape on gauge refresh
+            logger.warning("metrics gauge refresh failed", exc_info=True)
+        payload, content_type = metrics.render()
+        return Response(content=payload, media_type=content_type)
+
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(accounts_router, prefix="/api/v1")
@@ -43,6 +88,7 @@ def create_app() -> FastAPI:
     app.include_router(assets_router, prefix="/api/v1")
     app.include_router(liabilities_router, prefix="/api/v1")
     app.include_router(networth_router, prefix="/api/v1")
+    app.include_router(exports_router, prefix="/api/v1")
     return app
 
 
