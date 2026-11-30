@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: "Daily date spine covering 2015-2035 with calendar attributes."
+    columns:
+      - name: date_day
+        tests: [unique, not_null]
+      - name: month_start
+        tests: [not_null]
+
+  - name: fact_cash_flow
+    description: "Monthly cash flow per user and category, excluding transfer rows."
+    columns:
+      - name: user_id
+        tests: [not_null]
+      - name: month_start
+        tests: [not_null]
+      - name: net_amount
+        tests: [not_null]
+      - name: transaction_count
+        tests: [not_null]
+
+  - name: fact_net_worth
+    description: "Monthly net worth snapshots enriched with calendar attributes."
+    columns:
+      - name: user_id
+        tests: [not_null]
+      - name: snapshot_month
+        tests: [not_null]
+      - name: total_assets
+        tests: [not_null]
+      - name: total_liabilities
+        tests: [not_null]
+      - name: net_worth
+        tests: [not_null]

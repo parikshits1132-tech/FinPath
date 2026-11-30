@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: finpath_oltp
+    description: "OLTP tables written by the FinPath FastAPI backend."
+    schema: public
+    tables:
+      - name: financial_accounts
+      - name: financial_transactions
+      - name: transaction_categories
+      - name: assets
+      - name: liabilities
+      - name: net_worth_snapshots

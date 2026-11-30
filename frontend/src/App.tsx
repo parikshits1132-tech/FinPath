@@ -3,8 +3,11 @@ import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import { useAuth } from "./auth";
 import AccountsPage from "./pages/AccountsPage";
+import BudgetsPage from "./pages/BudgetsPage";
 import ImportPage from "./pages/ImportPage";
 import LoginPage from "./pages/LoginPage";
+import NetWorthPage from "./pages/NetWorthPage";
+import PortfolioPage from "./pages/PortfolioPage";
 import TransactionsPage from "./pages/TransactionsPage";
 
 function RequireAuth() {
@@ -29,6 +32,9 @@ export default function App() {
           <Route index element={<Navigate to="/accounts" replace />} />
           <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/budgets" element={<BudgetsPage />} />
+          <Route path="/portfolio" element={<PortfolioPage />} />
+          <Route path="/net-worth" element={<NetWorthPage />} />
           <Route path="/imports" element={<ImportPage />} />
         </Route>
       </Route>

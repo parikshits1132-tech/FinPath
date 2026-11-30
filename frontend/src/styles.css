@@ -938,3 +938,195 @@ select {
     align-items: stretch;
   }
 }
+
+/* Budgets */
+
+.budget-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.budget-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.budget-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.budget-head small .money {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.budget-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.budget-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.progress {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 200ms ease;
+}
+
+.progress-over {
+  background: var(--danger);
+}
+
+/* Net worth trend */
+
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+
+.field-inline {
+  max-width: 220px;
+}
+
+.tabs-inline {
+  max-width: 320px;
+}
+
+.networth-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 220px;
+}
+
+.networth-bar {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+}
+
+.networth-bar-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  background: var(--surface-muted);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.networth-bar-fill {
+  width: 100%;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(180deg, #14b8a6, #0f766e);
+  transition: height 200ms ease;
+}
+
+.networth-bar-estimated {
+  background: repeating-linear-gradient(
+    135deg,
+    #99f6e4,
+    #99f6e4 6px,
+    #5eead4 6px,
+    #5eead4 12px
+  );
+}
+
+.networth-bar-negative {
+  background: var(--danger);
+}
+
+.networth-bar small {
+  color: var(--muted);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 18px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.legend-swatch-actual {
+  background: var(--primary);
+}
+
+.legend-swatch-estimated {
+  background: repeating-linear-gradient(
+    135deg,
+    #99f6e4,
+    #99f6e4 4px,
+    #5eead4 4px,
+    #5eead4 8px
+  );
+}
+
+@media (max-width: 700px) {
+  .networth-chart {
+    height: 170px;
+    gap: 5px;
+  }
+
+  .networth-bar small {
+    display: none;
+  }
+}

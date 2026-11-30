@@ -51,11 +51,15 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+    # Fixed image name so the Airflow DockerOperator can launch the same
+    # backend image for the Python pipeline tasks (monthly_snapshot, dq gate).
+    image: finpath-backend:latest
     container_name: finpath-backend
     environment:
       ENV: ${ENV:-dev}
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://finpath_app:finpath_app_dev_password@postgres:5432/finpath}
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-postgresql+psycopg://finpath:finpath_dev_password@postgres:5432/finpath}
+      BATCH_DATABASE_URL: ${BATCH_DATABASE_URL:-postgresql+asyncpg://finpath:finpath_dev_password@postgres:5432/finpath}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-change-me-before-production-minimum-32-bytes}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
@@ -102,6 +106,84 @@ services:
         limits:
           memory: 256M
 
+  # --- Full Stack (pipeline) profile: analytics & orchestration ---
+  # Enabled with: docker compose --profile pipeline up
+  # The `airflow` service orchestrates isolated runner containers; `dbt` is the
+  # standalone transform image the DAG launches via DockerOperator.
+
+  dbt:
+    build:
+      context: .
+      dockerfile: dbt/Dockerfile
+    image: finpath-dbt:latest
+    container_name: finpath-dbt
+    profiles: ["pipeline"]
+    environment:
+      DBT_HOST: postgres
+      DBT_PORT: "5432"
+      DBT_USER: ${POSTGRES_USER:-finpath}
+      DBT_PASSWORD: ${POSTGRES_PASSWORD:-finpath_dev_password}
+      DBT_DBNAME: ${POSTGRES_DB:-finpath}
+      DBT_SCHEMA: ${DBT_SCHEMA:-analytics}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  airflow:
+    build:
+      context: ./airflow
+      dockerfile: Dockerfile
+    image: finpath-airflow:latest
+    container_name: finpath-airflow
+    profiles: ["pipeline"]
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-finpath}:${POSTGRES_PASSWORD:-finpath_dev_password}@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+      # Bootstrap admin user created on first start.
+      _AIRFLOW_WWW_USER_USERNAME: ${AIRFLOW_USERNAME:-airflow}
+      _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_PASSWORD:-airflow}
+      # Contract for the DockerOperator launching isolated runner containers.
+      FINPATH_BACKEND_IMAGE: finpath-backend:latest
+      FINPATH_DBT_IMAGE: finpath-dbt:latest
+      FINPATH_DOCKER_NETWORK: finpath_default
+      FINPATH_DOCKER_URL: unix://var/run/docker.sock
+      POSTGRES_USER: ${POSTGRES_USER:-finpath}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finpath_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-finpath}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-finpath_app_dev_password}
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - airflow_logs:/opt/airflow/logs
+      # DockerOperator needs the host socket to launch sibling runner containers.
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "8080:8080"
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate
+        airflow users create --username "$${_AIRFLOW_WWW_USER_USERNAME}" \
+          --password "$${_AIRFLOW_WWW_USER_PASSWORD}" \
+          --firstname Fin --lastname Path --role Admin --email admin@finpath.local || true
+        airflow scheduler & airflow webserver
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+
 volumes:
   pgdata:
   frontend_node_modules:
+  airflow_logs:
+

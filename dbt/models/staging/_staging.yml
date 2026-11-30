@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: stg_financial_transactions
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: user_id
+        tests: [not_null]
+
+  - name: stg_financial_accounts
+    columns:
+      - name: id
+        tests: [unique, not_null]
+
+  - name: stg_transaction_categories
+    columns:
+      - name: id
+        tests: [unique, not_null]
+
+  - name: stg_assets
+    columns:
+      - name: id
+        tests: [unique, not_null]
+
+  - name: stg_liabilities
+    columns:
+      - name: id
+        tests: [unique, not_null]
+
+  - name: stg_net_worth_snapshots
+    columns:
+      - name: id
+        tests: [unique, not_null]

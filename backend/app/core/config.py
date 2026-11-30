@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     migration_database_url: str = (
         "postgresql+psycopg://finpath:finpath_dev_password@postgres:5432/finpath"
     )
+    # RLS-bypassing owner connection used by batch jobs (Airflow snapshot builder,
+    # dbt data-quality gate) that must read across every user's rows.
+    batch_database_url: str = (
+        "postgresql+asyncpg://finpath:finpath_dev_password@postgres:5432/finpath"
+    )
     jwt_secret_key: str = "dev-only-change-me-before-production-minimum-32-bytes"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30

@@ -5,6 +5,9 @@ import { useAuth } from "../auth";
 const links = [
   { to: "/accounts", label: "Accounts", hint: "Balances & cards" },
   { to: "/transactions", label: "Transactions", hint: "Categorise & review" },
+  { to: "/budgets", label: "Budgets", hint: "Monthly limits" },
+  { to: "/portfolio", label: "Assets & liabilities", hint: "What you own & owe" },
+  { to: "/net-worth", label: "Net worth", hint: "12-month trend" },
   { to: "/imports", label: "Import", hint: "CSV statements" },
 ];
 

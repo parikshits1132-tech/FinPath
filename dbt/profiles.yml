@@ -1,0 +1,17 @@
+# dbt profile for the isolated FinPath dbt runner container.
+# Connections default to the Compose service network and can be overridden with
+# DBT_* environment variables. dbt connects as the Postgres owner/superuser role
+# so it can read every user's rows (the app role is RLS-restricted).
+finpath:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DBT_HOST', 'postgres') }}"
+      port: "{{ env_var('DBT_PORT', '5432') | int }}"
+      user: "{{ env_var('DBT_USER', 'finpath') }}"
+      password: "{{ env_var('DBT_PASSWORD', 'finpath_dev_password') }}"
+      dbname: "{{ env_var('DBT_DBNAME', 'finpath') }}"
+      schema: "{{ env_var('DBT_SCHEMA', 'analytics') }}"
+      threads: 2
+      keepalives_idle: 0

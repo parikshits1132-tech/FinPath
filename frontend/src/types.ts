@@ -142,3 +142,94 @@ export interface ImportRowError {
   corrected_payload: Record<string, string> | null;
   resolved_at: string | null;
 }
+
+export interface Budget {
+  id: string;
+  category_id: string;
+  category_name: string;
+  period_month: string;
+  limit_amount: Money;
+  spent_amount: Money;
+  remaining_amount: Money;
+  variance_amount: Money;
+  percent_used: number;
+  is_over_budget: boolean;
+  currency: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type AssetClass =
+  | "cash"
+  | "fixed_deposit"
+  | "epf_ppf"
+  | "real_estate"
+  | "gold"
+  | "other";
+
+export interface Asset {
+  id: string;
+  name: string;
+  asset_class: AssetClass;
+  current_value: Money;
+  currency: string;
+  valuation_date: string;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type LiabilityType =
+  | "home_loan"
+  | "auto_loan"
+  | "personal_loan"
+  | "education_loan"
+  | "other";
+
+export interface Liability {
+  id: string;
+  name: string;
+  liability_type: LiabilityType;
+  principal_outstanding: Money;
+  interest_rate_annual: string | null;
+  emi_amount: Money | null;
+  currency: string;
+  as_of_date: string;
+  secured_asset_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NetWorthSnapshot {
+  id: string;
+  snapshot_month: string;
+  currency: string;
+  accounts_cash_total: Money;
+  accounts_debt_total: Money;
+  assets_total: Money;
+  liabilities_total: Money;
+  total_assets: Money;
+  total_liabilities: Money;
+  net_worth: Money;
+  breakdown: Record<string, unknown>;
+  is_estimated: boolean;
+  is_incremental: boolean;
+  computed_at: string;
+}
+
+export interface NetWorthTrend {
+  start_month: string | null;
+  end_month: string | null;
+  start_net_worth: Money | null;
+  end_net_worth: Money | null;
+  change_amount: Money | null;
+  change_percent: number | null;
+  months: number;
+  is_growth: boolean;
+}
+
+export interface NetWorthSeries {
+  snapshots: NetWorthSnapshot[];
+  latest: NetWorthSnapshot | null;
+  trend: NetWorthTrend;
+}

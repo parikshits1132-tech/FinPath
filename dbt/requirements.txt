@@ -1,0 +1,5 @@
+# dbt Core + Postgres adapter for the isolated transform runner.
+# Pin dbt-core to a stable line: the adapter's transitive requirement
+# (dbt-core>=1.8.0rc1) would otherwise let pip resolve a pre-release build.
+dbt-postgres>=1.9,<1.12
+dbt-core>=1.11,<1.12
