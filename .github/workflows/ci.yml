@@ -64,6 +64,7 @@ jobs:
           ENV: test
           MIGRATION_DATABASE_URL: postgresql+psycopg://finpath:finpath_dev_password@localhost:5432/finpath
           DATABASE_URL: postgresql+asyncpg://finpath_app:finpath_app_dev_password@localhost:5432/finpath
+          BATCH_DATABASE_URL: postgresql+asyncpg://finpath:finpath_dev_password@localhost:5432/finpath
           JWT_SECRET_KEY: ci-only-secret-key-minimum-32-bytes-long
           STORAGE_BACKEND: memory
         run: pytest backend/tests -v
