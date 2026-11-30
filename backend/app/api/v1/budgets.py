@@ -27,7 +27,7 @@ async def list_budgets(
     """List the month's budgets with spend derived from non-transfer transactions."""
     if month.day != 1:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="month must be the first day of a month",
         )
     return await budget_service.list_budgets(session, current_user.id, month)
@@ -48,7 +48,7 @@ async def create_budget(
         ) from exc
     except budget_service.BudgetCategoryError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Budgets can only target expense categories",
         ) from exc
     except budget_service.BudgetConflictError as exc:

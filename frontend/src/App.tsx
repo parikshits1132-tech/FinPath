@@ -1,0 +1,38 @@
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+
+import Layout from "./components/Layout";
+import { useAuth } from "./auth";
+import AccountsPage from "./pages/AccountsPage";
+import ImportPage from "./pages/ImportPage";
+import LoginPage from "./pages/LoginPage";
+import TransactionsPage from "./pages/TransactionsPage";
+
+function RequireAuth() {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="centered">
+        <div className="spinner" aria-label="Loading" />
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace />;
+  return <Outlet />;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<Layout />}>
+          <Route index element={<Navigate to="/accounts" replace />} />
+          <Route path="/accounts" element={<AccountsPage />} />
+          <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/imports" element={<ImportPage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

@@ -34,7 +34,7 @@ async def get_cash_flow(
     """Monthly income and expenses with transfers excluded."""
     if month.day != 1:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="month must be the first day of a month",
         )
     return await transaction_service.cash_flow(session, current_user.id, month)
