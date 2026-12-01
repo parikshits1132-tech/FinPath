@@ -38,6 +38,18 @@ class TransactionRead(BaseModel):
     created_at: datetime
 
 
+class TransactionCreate(BaseModel):
+    """Payload to record a transaction manually, without a statement file."""
+
+    account_id: UUID
+    transaction_date: date
+    direction: Direction
+    amount: Money = Field(gt=0)
+    description: str = Field(min_length=1, max_length=1000)
+    reference_number: str | None = Field(default=None, max_length=200)
+    category_id: UUID | None = None
+
+
 class TransactionUpdate(BaseModel):
     """Fields a user may set manually on a transaction."""
 

@@ -5,10 +5,12 @@
 > verified in code and tests, **not** merely that a class/table/endpoint exists.
 >
 > Platform note: this audit was performed on branch `finpath-dev` (commit `dd73537`). The Docker
-> daemon was **not running** in the audit environment, so the DB-backed pytest suite could not be
-> re-executed here; the last verified run on record is **77 passed** (see
-> [`FINPATH_TEST_COVERAGE_REPORT.md`](./FINPATH_TEST_COVERAGE_REPORT.md) for provenance). Statuses
-> rest on code inspection + the recorded test run, not on a fresh execution.
+> daemon was **not running** when the audit began, so the DB-backed pytest suite could not be
+> re-executed at first; the last recorded run was **77 passed**. The daemon was subsequently
+> started and the suite **re-executed in the backend container** — now **88 passed** (77 baseline +
+> 5 R1 transfer-linkage + 6 R2 manual-entry), with `ruff`/`mypy` clean. See
+> [`FINPATH_TEST_COVERAGE_REPORT.md`](./FINPATH_TEST_COVERAGE_REPORT.md) for provenance. The
+> Sprint 1–5 statuses below rest on code inspection + the observed run.
 
 Status vocabulary: **COMPLETED · PARTIALLY COMPLETED · NOT IMPLEMENTED · FAILING · BLOCKED · NOT YET DUE**
 

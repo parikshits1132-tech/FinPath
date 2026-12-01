@@ -316,7 +316,7 @@ async def list_row_errors(
     return list((await session.execute(stmt)).scalars().all())
 
 
-async def _next_free_occurrence_index(
+async def next_free_fingerprint(
     session: AsyncSession,
     *,
     user_id: UUID,
@@ -327,6 +327,11 @@ async def _next_free_occurrence_index(
     description_clean: str,
     reference_number: str | None,
 ) -> tuple[int, str]:
+    """Return the lowest unused ``(occurrence_index, fingerprint)`` for a row.
+
+    Used by both import correction and manual entry so a new ledger row never
+    collides with the ``uq_financial_tx_user_fingerprint`` constraint.
+    """
     for index in range(10_000):
         fingerprint = compute_fingerprint(
             user_id=str(user_id),
@@ -397,7 +402,7 @@ async def resolve_row_error(
         reference_number = corrected_payload.get("reference_number")
         reference_text = str(reference_number).strip() if reference_number else None
 
-        _, fingerprint = await _next_free_occurrence_index(
+        _, fingerprint = await next_free_fingerprint(
             session,
             user_id=user_id,
             account_id=batch.account_id,

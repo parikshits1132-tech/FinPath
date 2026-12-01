@@ -37,7 +37,7 @@ API docs are available at `http://localhost:8000/docs`, health check at `http://
 | Accounts | `GET/POST /api/v1/accounts`, `GET/PATCH/DELETE /api/v1/accounts/{id}` (derived balances; `409` unless `confirm_delete_transactions=true`) |
 | Imports | `POST/GET /api/v1/imports`, `GET /api/v1/imports/{id}`, `GET /api/v1/imports/{id}/errors`, `POST /api/v1/imports/{id}/errors/{error_id}/resolve` |
 | Categories & rules | `GET/POST /api/v1/categories`, `PATCH/DELETE /api/v1/categories/{id}`, `GET/POST /api/v1/rules`, `PATCH/DELETE /api/v1/rules/{id}`, `POST /api/v1/categorisation/apply` |
-| Transactions | `GET /api/v1/transactions` (filters + pagination), `GET/PATCH /api/v1/transactions/{id}`, `GET /api/v1/cash-flow?month=YYYY-MM-01` |
+| Transactions | `GET/POST /api/v1/transactions` (filters + pagination; `POST` records a manual entry), `GET/PATCH/DELETE /api/v1/transactions/{id}`, `GET /api/v1/cash-flow?month=YYYY-MM-01` |
 | Transfers | `POST /api/v1/transactions/transfers/link` (link a debit/credit pair), `POST /api/v1/transactions/transfers/reconcile?window_days=3` (auto-pair unlinked legs) |
 | Budgets | `GET/POST /api/v1/budgets?month=YYYY-MM-01`, `PATCH/DELETE /api/v1/budgets/{id}` (spend, remaining, variance) |
 | Assets & liabilities | `GET/POST/PATCH/DELETE /api/v1/assets/{id}`, `GET/POST/PATCH/DELETE /api/v1/liabilities/{id}` |
@@ -52,6 +52,8 @@ The `exports/*.csv` endpoints (Sprint 5) reuse the same filters and `Decimal` ma
 Imported transactions are categorised deterministically by the user's keyword rules. Rows that look like own-account or credit-card bill payments are flagged `is_transfer` and excluded from cash flow and budget spend, while still being reported separately.
 
 Transfer linking (advanced roadmap item **R1**) records the source↔destination structure of a transfer. A transfer is two rows — a `debit` leg on the funding account and an equal `credit` leg on the receiving account. `POST /api/v1/transactions/transfers/link` validates and links a user-chosen pair (exactly one debit and one credit, equal amounts, different accounts, not already linked), sharing a `transfer_group_id` on both rows. `POST /api/v1/transactions/transfers/reconcile` deterministically pairs leftover `is_transfer` legs with an equal amount on a different account within `window_days` (default 3); the pass is idempotent, so re-running never re-links existing groups. Linking never changes amounts or account balances, so it cannot alter financial totals — the shared `transfer_group_id` is also returned on transaction reads.
+
+Manual entry (advanced roadmap item **R2**) lets a user record a transaction with no statement file via `POST /api/v1/transactions`. The row stores the given date, direction, a positive `Decimal` amount, and a description; `description_clean` is derived deterministically and a unique deduplication fingerprint is allocated using the same occurrence-index scheme as imports, so manual and imported rows never collide and stay idempotent. Choosing a `transfer` category flags the row `is_transfer` (excluded from cash flow and budget spend); omitting the category stores it as uncategorised. `DELETE /api/v1/transactions/{id}` removes a row and, when it was a paired transfer leg, clears the `transfer_group_id` on the surviving leg so no dangling transfer group remains.
 
 ## Web UI (Sprints 3–5)
 

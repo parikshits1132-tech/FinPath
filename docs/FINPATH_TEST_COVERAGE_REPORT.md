@@ -11,7 +11,7 @@
 |---|---|
 | Command | `docker compose run --rm -w /app -e ENV=test -e STORAGE_BACKEND=memory backend pytest backend/tests -q` (mirrors `scripts/test.ps1` / CI `backend-ci`) |
 | Framework | pytest 9.2.0 + pytest-asyncio 1.5.0, `httpx.ASGITransport` in-process client |
-| Last **verified** run | **82 passed, 0 failed** (~35s) — executed 2026-12-01 against Postgres 16 in the `finpath-backend` container; `alembic upgrade head` (incl. `0004_transfer_linkage`) applied by the session fixture |
+| Last **verified** run | **88 passed, 0 failed** (~39s) — executed 2026-12-01 against Postgres 16 in the `finpath-backend` container; `alembic upgrade head` (incl. `0004_transfer_linkage`) applied by the session fixture |
 | Re-executed during this audit? | **Yes** — Docker Desktop was started, `postgres` brought up healthy, and the full suite ran in the backend image. Results below are observed, not fabricated. |
 | Static gates | `ruff check backend packages` → **All checks passed**; `mypy` → **Success: no issues found in 54 source files** |
 | Integrity tooling (CI) | `ruff check packages backend`, `mypy --config-file backend/pyproject.toml packages/finpath_core/finpath_core backend/app`, `alembic upgrade head` |
@@ -38,7 +38,7 @@
 | `test_accounts_api.py` | API | Account CRUD, derived balances, duplicate-name 409, safe-delete 409 |
 | `test_imports_api.py` | API/Integration | Upload → batch status/counters → row errors → resolve (`corrected`/`ignored`) |
 | `test_categorisation_api.py` | API | Category CRUD, rule CRUD, retroactive re-apply, system-category protection |
-| `test_transactions_api.py` | API | Ledger filters/pagination, transfer-aware totals, manual categorisation, `cash-flow` |
+| `test_transactions_api.py` | API | Ledger filters/pagination, transfer-aware totals, manual categorisation, `cash-flow`, **manual entry (`POST`/`DELETE`)** |
 | `test_transfers_api.py` | API (new, R1) | Transfer link/validate (equal amount, different accounts, no re-link), cross-user 404, reconcile pairing + idempotency + date window |
 | `test_budgets_api.py` | API | Budget CRUD, month validation (422), spend from non-transfer ledger, variance |
 | `test_portfolio_api.py` | API | Asset & liability CRUD, secured-asset validation, credit-card exclusion |
@@ -48,7 +48,7 @@
 | `test_rls_isolation.py` | Security/DB | Cross-user isolation via RLS for user-scoped tables |
 | `test_mvp_acceptance.py` | End-to-end | Full journey: register→account→import→categorise→cash-flow→budget→snapshot→CSV→RLS intruder sees 0 |
 
-**Total: 82 test cases** (77 from Sprints 1–5 + 5 from the R1 transfer-linkage increment, not yet executed in this environment).
+**Total: 88 test cases** — 77 from Sprints 1–5, 5 for the R1 transfer-linkage increment, and 6 for the R2 manual-entry increment; all executed and green in this environment.
 
 ---
 
@@ -69,7 +69,7 @@
 
 ## 4. Failed tests
 
-**None at the last verified run (82 passed).** Two historical failures, both resolved:
+**None at the last verified run (88 passed).** Two historical failures, both resolved:
 
 - `test_metrics_api.py::test_metrics_gauges_refresh_from_database` (`assert 0.0 >= 1`) — a CI
   environment-wiring defect (missing `BATCH_DATABASE_URL`), fixed in `.github/workflows/ci.yml`;
@@ -85,7 +85,7 @@
 
 ## 5. Tests not executed
 
-- The DB-backed suite **was** executed in this audit (82 passed) once Docker/Postgres were
+- The DB-backed suite **was** executed in this audit (88 passed) once Docker/Postgres were
   available; nothing in the reported results is fabricated.
 - `dbt`/`Airflow`/`Great Expectations` are **not** covered by pytest — they run as containerised
   pipeline steps, not unit tests. There are **no automated tests** for:
@@ -108,6 +108,7 @@
 | Investment domain untested (absent) | n/a now | cost-basis/gains/property tests when built |
 | No FX tests (INR-only) | n/a now | FX conversion tests when multi-currency lands |
 | No transfer-linkage tests | This audit's first increment adds them | `test_transfers_api.py` added with the R1 feature (5 cases) and **verified** (all passed) |
+| Manual entry untested | Rows created without a file could bypass dedup | `test_transactions_api.py` R2 cases (6) cover create/validate/isolate/delete + transfer-unlink; **verified** |
 | No coverage measurement | Unknown line coverage | `pytest --cov` with a threshold |
 | Migration round-trips not in CI | Downgrade risk | `0004_transfer_linkage` verified this audit (`downgrade -1` → `upgrade head`); add a full `downgrade base`/`upgrade head` job to CI |
 

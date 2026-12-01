@@ -68,10 +68,10 @@ fix → document → report.
   excluded from totals; amounts stay Decimal; existing data untouched; new tests pass.
 - **Complexity**: Low–Medium. **Risk**: low (additive, nullable).
 
-### R2 — Ingestion completeness  *(Priority 2)*
+### R2 — Ingestion completeness  *(Priority 2 — in progress)*
 - Manual transaction entry: `POST /transactions`, `DELETE /transactions/{id}` (respecting
-  fingerprint generation for manual rows).
-- Excel parser: `.xlsx/.xls` → same internal `ParseResult` (add `openpyxl`/`python-calamine`).
+  fingerprint generation for manual rows). *(implemented — see §5.)*
+- Excel parser: `.xlsx/.xls` → same internal `ParseResult` (add `openpyxl`/`python-calamine`). *(next)*
 - Credit-card statement parser: card-specific templates (outstanding, purchases, payments,
   refunds) on top of the flexible CSV core.
 - Column-mapping API/UI persisting a mapping per account/institution.
@@ -159,6 +159,13 @@ fix → document → report.
 - **R1 — Transfer source/destination linkage**: implemented (migration + service + endpoint +
   tests). See [`SPRINT_COMPLETION_REPORT.md`](./SPRINT_COMPLETION_REPORT.md) and the final report
   matrices for evidence.
+- **R2 — Ingestion completeness (manual entry)**: implemented `POST /transactions` and
+  `DELETE /transactions/{id}`. `create_transaction` validates the owned/active account and optional
+  category, derives `description_clean`, and allocates a unique fingerprint via the shared
+  `next_free_fingerprint` helper (extracted from the import correction path) so manual rows never
+  collide with imported rows. `delete_transaction` unlinks a paired transfer counterpart before
+  deletion so no dangling `transfer_group_id` remains. 6 new API tests; full suite **88 passed**,
+  ruff/mypy clean.
 
 ---
 
