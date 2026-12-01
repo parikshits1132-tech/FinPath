@@ -71,20 +71,23 @@ fix → document → report.
 ### R2 — Ingestion completeness  *(Priority 2 — in progress)*
 - Manual transaction entry: `POST /transactions`, `DELETE /transactions/{id}` (respecting
   fingerprint generation for manual rows). *(implemented — see §5.)*
-- Excel parser: `.xlsx/.xls` → same internal `ParseResult` (add `openpyxl`/`python-calamine`). *(next)*
+- Excel parser: `.xlsx` is converted to canonical CSV and fed through the same parser, so aliases and
+  error codes stay identical (`openpyxl`). *(implemented — see §5.)*
 - Credit-card statement parser: card-specific templates (outstanding, purchases, payments,
-  refunds) on top of the flexible CSV core.
+  refunds) on top of the flexible CSV core. *(registry alias present; dedicated template next)*
 - Column-mapping API/UI persisting a mapping per account/institution.
 - Background import worker so `POST /imports` returns fast for large files.
 - **Dependencies**: R1 (transfer flagging interplay). **Complexity**: Medium. **Risk**: Medium.
 
-### R3 — Investment portfolio intelligence  *(Priority 3)*
+### R3 — Investment portfolio intelligence  *(Priority 3 — foundation only)*
 - Models: `investment_accounts`, `securities`, `investment_transactions`, `investment_holdings`,
-  `market_prices`, `portfolio_snapshots`, `dividends` (migration `0004`).
+  `market_prices`, `portfolio_snapshots`, `dividends`.
 - Cost-basis methodology (define first): **weighted-average for mutual funds, FIFO for equities**
   with corporate-action adjustment; realized vs unrealized gains; Decimal throughout.
 - Net-worth integration: add `investments_total` to `compose_net_worth` and snapshots (careful not
   to double-count assets already recorded as `assets`).
+- **Current status**: allocation analytics expose `investments_total = 0` with an explicit note;
+  goal projections are deterministic. No holdings model, cost basis, or returns engine yet.
 - **Dependencies**: R2 (broker/MF imports), R4 (prices). **Complexity**: High. **Risk**: Medium.
 
 ### R4 — Market-data integration  *(Priority 4)*
@@ -96,24 +99,31 @@ fix → document → report.
 - Persist price provenance: source, price timestamp, currency, retrieval timestamp.
 - **Dependencies**: R3. **Complexity**: Medium–High. **Risk**: High (licensing/rate limits).
 
-### R5 — Advanced analytics & historical reporting  *(Priority 5)*
+### R5 — Advanced analytics & historical reporting  *(Priority 5 — in progress)*
 - YoY comparisons, income/expense trends, cash-flow forecasting, subscription & recurring-expense
   detection, asset-allocation & debt-distribution reports.
 - Extend dbt marts: `fact_transactions`, `dim_user`, `dim_account`, `dim_asset`, `dim_category`,
   plus `fact_portfolio_valuation` / `fact_investment_performance` when R3/R4 land; add `dbt test`.
+- **Current status**: transfer-aware monthly cash-flow series and asset/liability allocation
+  endpoints and Reports page shipped. YoY, forecasts, and recurring detection remain.
 - **Dependencies**: R3/R4 for portfolio analytics. **Complexity**: Medium.
 
-### R6 — Financial goals & planning  *(Priority 6)*
+### R6 — Financial goals & planning  *(Priority 6 — implemented, no compound growth)*
 - `financial_goals` model; progress tracking; monthly savings targets; projected completion dates;
-  deterministic compound-growth scenario analysis (Decimal).
+  deterministic scenario analysis (Decimal).
+- **Current status**: full CRUD with derived progress and completion projections. Projections assume
+  a flat monthly contribution and explicitly report no date when the contribution is zero; compound
+  growth is deferred until return methodology is approved.
 - **Dependencies**: R5 (savings-rate series). **Complexity**: Medium.
 
-### R7 — Grounded AI financial intelligence  *(Priority 7)*
+### R7 — Grounded AI financial intelligence  *(Priority 7 — deterministic foundation shipped)*
 - FastAPI AI endpoint → auth → workspace authorization → intent detection → **deterministic
   analytics (source of truth)** → verified metrics → LLM → response validation → final answer.
 - **Hard constraints**: LLM never computes authoritative values; never invents figures; never
   crosses users; include evidence/assumptions; transparent "data unavailable"; no personalised
   investment advice; store insight metadata + generation timestamp.
+- **Current status**: deterministic insight rules, an evidence contract, `GET /insights`, and UI
+  attribution are live. No LLM call is made; narration remains future work.
 - OpenAI-compatible API + evaluate open-source models. **Complexity**: High. **Risk**: Medium
   (hallucination guardrails).
 
@@ -166,6 +176,24 @@ fix → document → report.
   collide with imported rows. `delete_transaction` unlinks a paired transfer counterpart before
   deletion so no dangling `transfer_group_id` remains. 6 new API tests; full suite **88 passed**,
   ruff/mypy clean.
+- **R2 — Excel ingestion**: `.xlsx` workbooks are converted to canonical CSV in
+  `finpath_core.ingestion.excel` and parsed by the existing bank-CSV core, so column aliases, date
+  formats, and row-error codes are shared. `openpyxl` added; object-store content type follows the
+  extension. 1 unit test + 1 API test.
+- **R5/R6/R7 foundations**:
+  - `GET /analytics/cash-flow` (transfer-aware monthly series) and `GET /analytics/allocation`
+    (asset/liability composition with explicit `investments_total = 0`).
+  - `financial_goals` table (migration `0005`, forced RLS) plus CRUD and deterministic progress
+    projections in `finpath_core.goals`.
+  - Deterministic, evidence-backed insights in `finpath_core.insights` exposed via
+    `GET /insights`.
+  - Frontend: sectioned navigation, Insights, Reports, and Goals pages, dashboard insight strip, all
+    driven by real API data with loading/empty/error states.
+- **Verification**: full backend suite **103 passed**; `ruff` and `mypy --strict` clean; frontend
+  production build passes in Docker.
+- **New architecture docs**: `FINPATH_ADVANCED_ARCHITECTURE.md`, `FINPATH_DATABASE_ERD.md`,
+  `FINPATH_DATA_ENGINEERING_ARCHITECTURE.md`, `FINPATH_AI_ARCHITECTURE.md`,
+  `FINPATH_FRONTEND_DESIGN_SYSTEM.md`.
 
 ---
 

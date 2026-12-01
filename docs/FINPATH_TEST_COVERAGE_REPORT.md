@@ -47,8 +47,13 @@
 | `test_metrics_api.py` | API/Observability | `/metrics` Prometheus text content-type + names; **gauges refresh from DB** |
 | `test_rls_isolation.py` | Security/DB | Cross-user isolation via RLS for user-scoped tables |
 | `test_mvp_acceptance.py` | End-to-end | Full journey: register→account→import→categorise→cash-flow→budget→snapshot→CSV→RLS intruder sees 0 |
+| `test_goals_core.py` | Unit (financial, new) | Month clamping, contribution round-up, zero-contribution no projection, completion clamp, invalid inputs |
+| `test_goals_api.py` | API (new) | Goal CRUD + projection, validation (422), cross-user isolation (404) |
+| `test_insights_api.py` | API (new) | Deterministic insights with evidence, budget warning, isolation, month validation |
+| `test_analytics_api.py` | API (new) | Ordered transfer-aware cash-flow series, allocation without card double counting, isolation and month validation |
+| `test_excel_import.py` | Unit + API (new) | Typed `.xlsx` cells through the CSV pipeline, upload → 3 inserted rows, `.xlsx` archive key |
 
-**Total: 88 test cases** — 77 from Sprints 1–5, 5 for the R1 transfer-linkage increment, and 6 for the R2 manual-entry increment; all executed and green in this environment.
+**Total: 103 test cases** — 77 from Sprints 1–5, 5 for the R1 transfer-linkage increment, 6 for the R2 manual-entry increment, and 15 for this cycle's Excel, goals, insights, and analytics increments; all executed and green in this environment.
 
 ---
 

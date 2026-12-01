@@ -233,3 +233,86 @@ export interface NetWorthSeries {
   latest: NetWorthSnapshot | null;
   trend: NetWorthTrend;
 }
+
+export type GoalType =
+  | "emergency_fund"
+  | "savings"
+  | "retirement"
+  | "education"
+  | "home_purchase"
+  | "debt_repayment"
+  | "other";
+
+export interface Goal {
+  id: string;
+  name: string;
+  goal_type: GoalType;
+  target_amount: Money;
+  current_amount: Money;
+  monthly_contribution: Money;
+  remaining_amount: Money;
+  progress_percent: number;
+  months_remaining: number | null;
+  projected_completion_date: string | null;
+  is_complete: boolean;
+  currency: string;
+  target_date: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type InsightSeverity = "positive" | "info" | "warning";
+
+export interface Insight {
+  key: string;
+  category: string;
+  severity: InsightSeverity;
+  title: string;
+  message: string;
+  evidence: Record<string, string>;
+}
+
+export interface InsightsBundle {
+  period_month: string;
+  generated_at: string;
+  provider: string;
+  data_sources: string[];
+  insights: Insight[];
+}
+
+export interface CashFlowPoint {
+  month: string;
+  income: Money;
+  expenses: Money;
+  net: Money;
+  savings_rate: number;
+  transfers_excluded: Money;
+}
+
+export interface CashFlowSeries {
+  start_month: string | null;
+  end_month: string | null;
+  points: CashFlowPoint[];
+}
+
+export interface AllocationSlice {
+  label: string;
+  amount: Money;
+  percent: number;
+}
+
+export interface Allocation {
+  as_of: string;
+  accounts_cash_total: Money;
+  accounts_debt_total: Money;
+  assets_total: Money;
+  liabilities_total: Money;
+  investments_total: Money;
+  total_assets: Money;
+  total_liabilities: Money;
+  net_worth: Money;
+  asset_allocation: AllocationSlice[];
+  liability_allocation: AllocationSlice[];
+  investments_note: string;
+}

@@ -5,10 +5,13 @@ import { useAuth } from "./auth";
 import AccountsPage from "./pages/AccountsPage";
 import BudgetsPage from "./pages/BudgetsPage";
 import DashboardPage from "./pages/DashboardPage";
+import GoalsPage from "./pages/GoalsPage";
 import ImportPage from "./pages/ImportPage";
+import InsightsPage from "./pages/InsightsPage";
 import LoginPage from "./pages/LoginPage";
 import NetWorthPage from "./pages/NetWorthPage";
 import PortfolioPage from "./pages/PortfolioPage";
+import ReportsPage from "./pages/ReportsPage";
 import TransactionsPage from "./pages/TransactionsPage";
 
 function RequireAuth() {
@@ -37,6 +40,9 @@ export default function App() {
           <Route path="/budgets" element={<BudgetsPage />} />
           <Route path="/portfolio" element={<PortfolioPage />} />
           <Route path="/net-worth" element={<NetWorthPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/goals" element={<GoalsPage />} />
+          <Route path="/insights" element={<InsightsPage />} />
           <Route path="/imports" element={<ImportPage />} />
         </Route>
       </Route>

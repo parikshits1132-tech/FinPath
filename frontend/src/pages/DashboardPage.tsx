@@ -3,7 +3,14 @@ import { Link } from "react-router-dom";
 
 import { api } from "../api";
 import { Money, formatDate, formatMonth } from "../components/Money";
-import type { Account, Budget, CashFlow, NetWorthSeries, TransactionList } from "../types";
+import type {
+  Account,
+  Budget,
+  CashFlow,
+  InsightsBundle,
+  NetWorthSeries,
+  TransactionList,
+} from "../types";
 
 const TRANSACTION_LIMIT = 8;
 const WINDOW_MONTHS = 12;
@@ -21,18 +28,20 @@ export default function DashboardPage() {
   const [cashFlow, setCashFlow] = useState<CashFlow | null>(null);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [netWorth, setNetWorth] = useState<NetWorthSeries | null>(null);
+  const [insights, setInsights] = useState<InsightsBundle | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [accountsResult, transactionsResult, cashFlowResult, budgetsResult, netWorthResult] =
+    const [accountsResult, transactionsResult, cashFlowResult, budgetsResult, netWorthResult, insightsResult] =
       await Promise.all([
         api.get<Account[]>("/accounts").catch(() => null),
         api.get<TransactionList>(`/transactions?limit=${TRANSACTION_LIMIT}`).catch(() => null),
         api.get<CashFlow>(`/cash-flow?month=${month}-01`).catch(() => null),
         api.get<Budget[]>(`/budgets?month=${month}-01`).catch(() => null),
         api.get<NetWorthSeries>(`/net-worth?months=${WINDOW_MONTHS}`).catch(() => null),
+        api.get<InsightsBundle>(`/insights?month=${month}-01`).catch(() => null),
       ]);
 
     setAccounts(accountsResult ?? []);
@@ -40,6 +49,7 @@ export default function DashboardPage() {
     setCashFlow(cashFlowResult);
     setBudgets(budgetsResult ?? []);
     setNetWorth(netWorthResult);
+    setInsights(insightsResult);
     setError(cashFlowResult && budgetsResult ? null : "Some panels could not be refreshed.");
     setLoading(false);
   }, [month]);
@@ -172,6 +182,46 @@ export default function DashboardPage() {
                 )}
               </small>
             </article>
+          </section>
+
+          <section className="panel dashboard-insights">
+            <div className="panel-header">
+              <h2>What stands out</h2>
+              <div className="page-actions">
+                <small className="muted">{monthLabel}</small>
+                <Link to="/insights" className="panel-link">
+                  All insights
+                </Link>
+              </div>
+            </div>
+            {(insights?.insights.length ?? 0) === 0 ? (
+              <div className="empty-state compact">
+                <p>
+                  No grounded observations yet. Import transactions and set budgets to see
+                  evidence-backed insights.
+                </p>
+              </div>
+            ) : (
+              <div className="insight-strip">
+                {insights!.insights.slice(0, 3).map((insight) => (
+                  <article key={insight.key} className="mini-insight">
+                    <span
+                      className={`badge ${
+                        insight.severity === "warning"
+                          ? "badge-warning"
+                          : insight.severity === "positive"
+                            ? "badge-success"
+                            : "badge-neutral"
+                      }`}
+                    >
+                      {insight.category.replace(/_/g, " ")}
+                    </span>
+                    <strong>{insight.title}</strong>
+                    <p className="muted">{insight.message}</p>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
 
           <div className="panel-grid">

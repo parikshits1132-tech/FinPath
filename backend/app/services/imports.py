@@ -21,6 +21,7 @@ from finpath_core.ingestion import (
     ParseResult,
     UnsupportedStatementError,
     parse_bank_csv,
+    parse_statement_excel,
 )
 from finpath_core.parquet import records_to_parquet_bytes
 from sqlalchemy import func, select
@@ -38,7 +39,19 @@ from app.services.storage import ObjectStorage
 PARSER_REGISTRY: dict[str, Any] = {
     "bank_csv": parse_bank_csv,
     "indian_bank_csv": parse_bank_csv,
+    "credit_card_csv": parse_bank_csv,
+    "excel": parse_statement_excel,
 }
+
+
+def content_type_for(filename: str) -> str:
+    """Return the object-store content type for a statement upload."""
+    lowered = filename.lower()
+    if lowered.endswith(".xlsx"):
+        return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    if lowered.endswith(".xls"):
+        return "application/vnd.ms-excel"
+    return "text/csv"
 
 
 class InactiveAccountError(Exception):
@@ -174,7 +187,7 @@ async def process_import(
     session.add(batch)
     await session.flush()
 
-    storage.put_object(raw_key, content, "text/csv")
+    storage.put_object(raw_key, content, content_type_for(safe_name))
 
     try:
         parsed: ParseResult = parser(content)

@@ -15,9 +15,9 @@ Legend for "Tables": physical PostgreSQL tables created by Alembic migrations `0
 
 | Requirement | Status | Implementation & evidence | Remaining work |
 |---|---|---|---|
-| Manual transaction entry | **NOT IMPLEMENTED** | No `POST /transactions`; only `GET/PATCH /transactions/{id}` (`api/v1/transactions.py`) | Add create + delete endpoints and a UI form |
+| Manual transaction entry | COMPLETED | `POST /transactions`, `DELETE /transactions/{id}`; shared fingerprint allocation; `test_transactions_api.py` | — |
 | CSV imports | COMPLETED | `POST /api/v1/imports`; `finpath_core/ingestion/bank_csv.py` | — |
-| Excel imports | **NOT IMPLEMENTED** | Parser registry has only `bank_csv`/`indian_bank_csv` (`services/imports.py`) | Add `.xlsx/.xls` parser (needs `openpyxl`/`python-calamine`) |
+| Excel imports | COMPLETED | `.xlsx` via `finpath_core/ingestion/excel.py` → canonical CSV → same parser; `test_excel_import.py` | Legacy binary `.xls` requires export to `.xlsx`/CSV |
 | Bank statement imports | COMPLETED | `parse_bank_csv` (delimiter/encoding/header/date auto-detection) | More bank templates (config-driven) |
 | Credit-card statement imports | **PARTIALLY COMPLETED** | Credit cards are a valid `account_type`; the flexible CSV parser can ingest many card CSVs, but there is **no dedicated card parser** or card-specific handling | Dedicated card parser/template |
 | Broker transaction imports | **NOT IMPLEMENTED** | — | Depends on investment domain (Module E) |
@@ -49,7 +49,7 @@ card/broker/MF/PDF and API ingestion absent.
 | Transaction categorization | COMPLETED | manual (`PATCH`) + rule-based (`apply_rules`) | — |
 | Custom categories | COMPLETED | `POST/PATCH/DELETE /categories`; system categories protected | — |
 | Recurring transactions | **NOT IMPLEMENTED** | Deferred (`recurring_transactions` in `later_scope.md`) | Detection + model |
-| Transfers between accounts | **PARTIALLY COMPLETED** | `is_transfer` flag correctly excluded from income/expense/budget/savings; **no source↔destination linkage** | Pair/link transfer legs (this audit's first implementation increment) |
+| Transfers between accounts | COMPLETED | `is_transfer` plus `transfer_group_id` pairing; excluded from income/expense/budget/savings; `test_transfers_api.py` | — |
 | Merchant identification | **NOT IMPLEMENTED** | No `merchants` table; keyword matching only | Merchant extraction/normalisation |
 | Transaction tagging | **NOT IMPLEMENTED** | No tags model | Tags/m2m |
 | Monthly summaries | COMPLETED | `GET /cash-flow?month=`; dashboard | — |
@@ -91,8 +91,8 @@ forecasting absent).
 | Liabilities — credit-card | COMPLETED | Credit cards live only in `financial_accounts`; `liabilities` CHECK forbids `credit_card` (no double count) | — |
 | Total assets / total liabilities | COMPLETED | `compose_net_worth` | add investments term |
 | Net worth | COMPLETED | `net_worth = (cash + assets) − (debt + liabilities)` | Target formula adds `investments_total` |
-| Asset allocation | **PARTIALLY COMPLETED** | Assets list grouped by class in UI/CSV; no dedicated allocation breakdown with percentages incl. investments | Allocation report |
-| Liability distribution | **PARTIALLY COMPLETED** | Liabilities listed by type | Distribution report |
+| Asset allocation | COMPLETED | `GET /analytics/allocation` slices by class with percentages; `ReportsPage.tsx`; investments term explicitly zero until Module E | — |
+| Liability distribution | COMPLETED | `GET /analytics/allocation` slices by liability type and card debt | — |
 | Historical net-worth growth | COMPLETED | `net_worth_trend` (change amount/percent); 12-month series | — |
 
 **Module D verdict: PARTIALLY COMPLETED** — fully meets the Sprint-4 scope; the spec's
@@ -122,13 +122,14 @@ investment logic — it is non-market asset/liability CRUD. This is the single l
 
 | Requirement | Status | Implementation & evidence |
 |---|---|---|
-| Emergency fund / savings / retirement / education / home / debt-repayment goals | **NOT IMPLEMENTED** | No `financial_goals` table or service (grep-confirmed; deferred in `later_scope.md`) |
-| Goal progress tracking | **NOT IMPLEMENTED** | — |
-| Monthly savings targets | **NOT IMPLEMENTED** | — |
-| Projected completion dates | **NOT IMPLEMENTED** | — |
-| Scenario analysis | **NOT IMPLEMENTED** | — |
+| Emergency fund / savings / retirement / education / home / debt-repayment goals | COMPLETED | `financial_goals` (migration `0005`, forced RLS); `services/goals.py`; `api/v1/goals.py` |
+| Goal progress tracking | COMPLETED | Derived `progress_percent`, `remaining_amount`; `finpath_core.goals` |
+| Monthly savings targets | COMPLETED | `monthly_contribution` field and projection |
+| Projected completion dates | COMPLETED | Deterministic month maths; no date fabricated when contribution is zero |
+| Scenario analysis | **PARTIALLY COMPLETED** | Flat-contribution projection only; compound-growth scenarios deferred until return methodology is approved |
 
-**Module F verdict: NOT IMPLEMENTED.**
+**Module F verdict: COMPLETED** for deterministic goal tracking; compound-growth scenarios remain
+explicitly out of scope.
 
 ---
 
@@ -136,21 +137,20 @@ investment logic — it is non-market asset/liability CRUD. This is the single l
 
 | Requirement | Status | Implementation & evidence |
 |---|---|---|
-| Monthly financial summaries | **PARTIALLY COMPLETED** | Deterministic monthly cash-flow exists; no narrative/AI summary |
-| Unusual spending identification | **NOT IMPLEMENTED** | — |
-| Expense trend analysis | **PARTIALLY COMPLETED** | Manual dashboard bars; no automated analysis |
-| Budget recommendations | **NOT IMPLEMENTED** | — |
-| Savings opportunity identification | **NOT IMPLEMENTED** | — |
-| Cash-flow insights | **NOT IMPLEMENTED** | — |
-| Portfolio allocation explanations | **NOT IMPLEMENTED** | — |
-| Net-worth change explanations | **NOT IMPLEMENTED** | — |
-| Natural-language financial queries | **NOT IMPLEMENTED** | — |
-| Financial report summarization | **NOT IMPLEMENTED** | — |
+| Monthly financial summaries | **PARTIALLY COMPLETED** | Deterministic cash-flow metrics plus `GET /insights` evidence bundle; no LLM narrative |
+| Unusual spending identification | **PARTIALLY COMPLETED** | `spending_concentration_insight` and `spending_change_insight` flag concentration and month-over-month jumps |
+| Expense trend analysis | **PARTIALLY COMPLETED** | Month-over-month category change insight; 12-month cash-flow series for charts |
+| Budget recommendations | **PARTIALLY COMPLETED** | `budget_insights` flag over-limit and near-limit categories |
+| Savings opportunity identification | **PARTIALLY COMPLETED** | `savings_insight` reports strong/thin/deficit savings rate |
+| Cash-flow insights | COMPLETED | `savings_insight` plus cash-flow series |
+| Portfolio allocation explanations | **PARTIALLY COMPLETED** | Allocation endpoint and report; investment holdings not modelled |
+| Net-worth change explanations | COMPLETED | `net_worth_insight` compares the latest two snapshots |
+| Natural-language financial queries | **NOT IMPLEMENTED** | Deferred; requires grounded query layer |
+| Financial report summarization | **NOT IMPLEMENTED** | Deferred; compute-first narration not yet enabled |
 
-**Module G verdict: NOT IMPLEMENTED** (no AI module, endpoint, table or dependency exists).
-Constraining requirements — grounded on real records, no fabricated figures, no cross-user
-access, deterministic calculations as source of truth, no personalised advice — are recorded in
-the roadmap as hard design constraints.
+**Module G verdict: PARTIALLY COMPLETED** — deterministic, evidence-backed insights are live and
+grounded in the user's own records. No LLM is called; narration remains future work under the
+compute-first guardrails in `FINPATH_AI_ARCHITECTURE.md`.
 
 ---
 
@@ -163,10 +163,10 @@ the roadmap as hard design constraints.
 | Monthly cash flow | COMPLETED | `GET /cash-flow` | — |
 | Net-worth trends | COMPLETED | `NetWorthPage.tsx`; 12-month series + `net-worth.csv` | — |
 | Portfolio performance | **NOT IMPLEMENTED** | Module E absent | — |
-| Asset allocation | **PARTIALLY COMPLETED** | assets list grouped by class | allocation chart w/ % |
-| Debt analysis | **PARTIALLY COMPLETED** | liabilities list by type | distribution report |
+| Asset allocation | COMPLETED | `GET /analytics/allocation` with percentages; `ReportsPage.tsx` | investments term pending Module E |
+| Debt analysis | COMPLETED | `GET /analytics/allocation` liability slices incl. card debt | — |
 | Savings performance | COMPLETED | savings-rate KPI | — |
-| Goal progress | **NOT IMPLEMENTED** | Module F absent | — |
+| Goal progress | COMPLETED | `GoalsPage.tsx`; `GET /goals` projections | — |
 | Year-over-year comparisons | **NOT IMPLEMENTED** | month-only | YoY report |
 | CSV export | COMPLETED | 6 CSV endpoints (`services/exports.py`) | — |
 | Excel export | **NOT IMPLEMENTED** | CSV only | xlsx export |

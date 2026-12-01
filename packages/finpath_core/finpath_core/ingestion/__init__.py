@@ -7,6 +7,7 @@ from finpath_core.ingestion.bank_csv import (
     UnsupportedStatementError,
     parse_bank_csv,
 )
+from finpath_core.ingestion.excel import parse_statement_excel
 
 __all__ = [
     "ParseResult",
@@ -14,4 +15,5 @@ __all__ = [
     "RowError",
     "UnsupportedStatementError",
     "parse_bank_csv",
+    "parse_statement_excel",
 ]

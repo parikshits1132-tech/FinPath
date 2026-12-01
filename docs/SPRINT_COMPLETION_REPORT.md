@@ -7,10 +7,10 @@
 > Platform note: this audit was performed on branch `finpath-dev` (commit `dd73537`). The Docker
 > daemon was **not running** when the audit began, so the DB-backed pytest suite could not be
 > re-executed at first; the last recorded run was **77 passed**. The daemon was subsequently
-> started and the suite **re-executed in the backend container** — now **88 passed** (77 baseline +
-> 5 R1 transfer-linkage + 6 R2 manual-entry), with `ruff`/`mypy` clean. See
-> [`FINPATH_TEST_COVERAGE_REPORT.md`](./FINPATH_TEST_COVERAGE_REPORT.md) for provenance. The
-> Sprint 1–5 statuses below rest on code inspection + the observed run.
+> started and the suite **re-executed in the backend container** — **88 passed** at the R1/R2
+> baseline, and **103 passed** after the advanced increments documented at the end of this report,
+> with `ruff`/`mypy` clean. See [`FINPATH_TEST_COVERAGE_REPORT.md`](./FINPATH_TEST_COVERAGE_REPORT.md)
+> for provenance. The Sprint 1–5 statuses below rest on code inspection + the observed run.
 
 Status vocabulary: **COMPLETED · PARTIALLY COMPLETED · NOT IMPLEMENTED · FAILING · BLOCKED · NOT YET DUE**
 
@@ -155,3 +155,25 @@ logic was changed.
 - **Blocked**: none.
 - **Systemic gaps** carried to the roadmap: investments, market data, AI, goals, multi-currency,
   richer ingestion, transfer linkage, liability payments, and merchant identification.
+
+---
+
+## Post-Sprint-5 advanced increments (uncommitted, `finpath-dev`)
+
+These extend the MVP toward the advanced product brief. All are implemented on the working tree
+and verified together with the Sprint 1–5 suite.
+
+| Increment | Status | Evidence |
+|---|---|---|
+| R1 transfer source↔destination linkage | COMPLETED | `0004_transfer_linkage`, `services/transfers.py`, `test_transfers_api.py` |
+| R2 manual transaction entry/delete | COMPLETED | `POST`/`DELETE /transactions`, `test_transactions_api.py` |
+| R2 Excel ingestion (`.xlsx`) | COMPLETED | `finpath_core/ingestion/excel.py`, registry `excel`, `test_excel_import.py` |
+| R3 investment foundation | PARTIAL | allocation exposes `investments_total = 0` with a note; no holdings/cost-basis engine |
+| R5 analytics & reports | PARTIAL | `/analytics/cash-flow`, `/analytics/allocation`, `ReportsPage.tsx`; YoY/forecast pending |
+| R6 financial goals | COMPLETED | `0005_financial_goals`, `finpath_core/goals.py`, `GoalsPage.tsx`, goal tests |
+| R7 deterministic insights | PARTIAL | `finpath_core/insights.py`, `/insights`, `InsightsPage.tsx`; no LLM narration |
+| Frontend redesign foundation | COMPLETED | sectioned navigation, Insights/Reports/Goals pages, dashboard insight strip, responsive CSS |
+| Architecture docs | COMPLETED | `FINPATH_ADVANCED_ARCHITECTURE.md`, `FINPATH_DATABASE_ERD.md`, `FINPATH_DATA_ENGINEERING_ARCHITECTURE.md`, `FINPATH_AI_ARCHITECTURE.md`, `FINPATH_FRONTEND_DESIGN_SYSTEM.md` |
+
+**Verification:** backend `ruff` clean, `mypy --strict` clean, **103 passed**; frontend
+`npm run build` passes in Docker. Nothing was committed or pushed.
