@@ -279,6 +279,9 @@ class FinancialTransaction(Base):
         Text, nullable=False, server_default="uncategorised"
     )
     is_transfer: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    transfer_group_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
     fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -309,6 +312,7 @@ class FinancialTransaction(Base):
             "category_id",
             text("transaction_date DESC"),
         ),
+        Index("ix_financial_tx_user_transfer_group", "user_id", "transfer_group_id"),
     )
 
 

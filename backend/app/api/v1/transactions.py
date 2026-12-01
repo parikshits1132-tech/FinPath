@@ -17,9 +17,14 @@ from app.schemas.transactions import (
     TransactionList,
     TransactionRead,
     TransactionUpdate,
+    TransferLinkRequest,
+    TransferPair,
+    TransferReconcileResult,
 )
 from app.services import transactions as transaction_service
+from app.services import transfers as transfer_service
 from app.services.categorisation import UnknownCategoryError
+from app.services.transfers import TransferLinkError
 
 cashflow_router = APIRouter(tags=["cash-flow"])
 transactions_router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -108,3 +113,39 @@ async def update_transaction(
             status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found"
         )
     return transaction
+
+
+@transactions_router.post("/transfers/reconcile", response_model=TransferReconcileResult)
+async def reconcile_transfers(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    window_days: Annotated[int, Query(ge=0, le=30)] = 3,
+) -> TransferReconcileResult:
+    """Automatically pair unlinked transfer legs within a date window."""
+    return await transfer_service.reconcile_transfers(
+        session, current_user.id, window_days=window_days
+    )
+
+
+@transactions_router.post("/transfers/link", response_model=TransferPair)
+async def link_transfer(
+    payload: TransferLinkRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+) -> TransferPair:
+    """Link two transactions as the debit/credit legs of one transfer."""
+    try:
+        return await transfer_service.link_transfer(
+            session,
+            current_user.id,
+            transaction_id=payload.transaction_id,
+            counterpart_transaction_id=payload.counterpart_transaction_id,
+        )
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found"
+        ) from exc
+    except TransferLinkError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc

@@ -38,6 +38,7 @@ API docs are available at `http://localhost:8000/docs`, health check at `http://
 | Imports | `POST/GET /api/v1/imports`, `GET /api/v1/imports/{id}`, `GET /api/v1/imports/{id}/errors`, `POST /api/v1/imports/{id}/errors/{error_id}/resolve` |
 | Categories & rules | `GET/POST /api/v1/categories`, `PATCH/DELETE /api/v1/categories/{id}`, `GET/POST /api/v1/rules`, `PATCH/DELETE /api/v1/rules/{id}`, `POST /api/v1/categorisation/apply` |
 | Transactions | `GET /api/v1/transactions` (filters + pagination), `GET/PATCH /api/v1/transactions/{id}`, `GET /api/v1/cash-flow?month=YYYY-MM-01` |
+| Transfers | `POST /api/v1/transactions/transfers/link` (link a debit/credit pair), `POST /api/v1/transactions/transfers/reconcile?window_days=3` (auto-pair unlinked legs) |
 | Budgets | `GET/POST /api/v1/budgets?month=YYYY-MM-01`, `PATCH/DELETE /api/v1/budgets/{id}` (spend, remaining, variance) |
 | Assets & liabilities | `GET/POST/PATCH/DELETE /api/v1/assets/{id}`, `GET/POST/PATCH/DELETE /api/v1/liabilities/{id}` |
 | Net worth | `GET /api/v1/net-worth?months=12` (snapshot series + trend), `POST /api/v1/net-worth/build` (`backfill_estimated`, `months`) |
@@ -49,6 +50,8 @@ Money is always serialised as a fixed 4-decimal string (for example `"12000.2500
 The `exports/*.csv` endpoints (Sprint 5) reuse the same filters and `Decimal` maths as the JSON API, streaming a `text/csv` attachment with money rendered as fixed 4-decimal strings. `GET /metrics` is served for Prometheus scraping and is excluded from the OpenAPI schema.
 
 Imported transactions are categorised deterministically by the user's keyword rules. Rows that look like own-account or credit-card bill payments are flagged `is_transfer` and excluded from cash flow and budget spend, while still being reported separately.
+
+Transfer linking (advanced roadmap item **R1**) records the source↔destination structure of a transfer. A transfer is two rows — a `debit` leg on the funding account and an equal `credit` leg on the receiving account. `POST /api/v1/transactions/transfers/link` validates and links a user-chosen pair (exactly one debit and one credit, equal amounts, different accounts, not already linked), sharing a `transfer_group_id` on both rows. `POST /api/v1/transactions/transfers/reconcile` deterministically pairs leftover `is_transfer` legs with an equal amount on a different account within `window_days` (default 3); the pass is idempotent, so re-running never re-links existing groups. Linking never changes amounts or account balances, so it cannot alter financial totals — the shared `transfer_group_id` is also returned on transaction reads.
 
 ## Web UI (Sprints 3–5)
 

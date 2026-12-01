@@ -50,6 +50,7 @@ def _to_read(
             CategorisationSource, transaction.categorisation_source
         ),
         is_transfer=transaction.is_transfer,
+        transfer_group_id=transaction.transfer_group_id,
         import_batch_id=transaction.import_batch_id,
         created_at=transaction.created_at,
     )
