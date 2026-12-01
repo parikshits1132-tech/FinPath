@@ -93,6 +93,8 @@ services:
     container_name: finpath-frontend
     environment:
       VITE_PROXY_TARGET: http://backend:8000
+      # TypeScript needs more than the old 256M cap when type-checking the app.
+      NODE_OPTIONS: --max-old-space-size=1024
     ports:
       - "5173:5173"
     volumes:
@@ -104,7 +106,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 1536M
 
   # --- Full Stack (pipeline) profile: analytics & orchestration ---
   # Enabled with: docker compose --profile pipeline up

@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Bot, Send, ShieldCheck, Sparkles } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
-import { formatMonth } from "../components/Money";
+import { PageHeader } from "../components/shared/page-header";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/states";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { currentMonth, formatMonth } from "../lib/format";
 import type { Insight, InsightsBundle, InsightSeverity } from "../types";
 
 const SEVERITY_LABELS: Record<InsightSeverity, string> = {
@@ -11,10 +19,10 @@ const SEVERITY_LABELS: Record<InsightSeverity, string> = {
   info: "Observation",
 };
 
-const SEVERITY_CLASS: Record<InsightSeverity, string> = {
-  warning: "badge-warning",
-  positive: "badge-success",
-  info: "badge-neutral",
+const SEVERITY_VARIANTS: Record<InsightSeverity, "warning" | "success" | "info"> = {
+  warning: "warning",
+  positive: "success",
+  info: "info",
 };
 
 const EVIDENCE_LABELS: Record<string, string> = {
@@ -37,120 +45,214 @@ const EVIDENCE_LABELS: Record<string, string> = {
   change_percent: "Change (%)",
 };
 
-function currentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
+const SUGGESTED_QUESTIONS = [
+  "Where did most of my money go this month?",
+  "How is my savings rate trending?",
+  "Which budgets are close to their limit?",
+  "What changed in my net worth?",
+];
+
+type InsightFilter = "all" | "warning" | "positive";
 
 export default function InsightsPage() {
   const [month, setMonth] = useState(currentMonth());
-  const [bundle, setBundle] = useState<InsightsBundle | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<InsightFilter>("all");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await api.get<InsightsBundle>(`/insights?month=${month}-01`);
-      setBundle(data);
-      setError(null);
-    } catch (caught) {
-      setBundle(null);
-      setError(caught instanceof Error ? caught.message : "Could not load insights");
-    } finally {
-      setLoading(false);
-    }
-  }, [month]);
+  const insightsQuery = useQuery({
+    queryKey: ["insights", month],
+    queryFn: () => api.get<InsightsBundle>(`/insights?month=${month}-01`),
+  });
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const insights: Insight[] = bundle?.insights ?? [];
+  const bundle = insightsQuery.data;
+  const insights = bundle?.insights ?? [];
+  const visible = filter === "all" ? insights : insights.filter((item) => item.severity === filter);
+  const warningCount = insights.filter((item) => item.severity === "warning").length;
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Plan &amp; grow</p>
-          <h1>Insights</h1>
-          <p className="page-subtitle">
-            Every observation is computed from your own ledger, budgets, and net-worth snapshots.
-            Evidence is shown so you can verify each number.
-          </p>
-        </div>
-        <label className="field field-inline">
-          <span>Month</span>
+    <div className="ui-page">
+      <PageHeader
+        eyebrow="Plan & grow"
+        title="What stands out"
+        description="Every observation is computed from your own ledger, budgets and snapshots. Evidence is shown so each number can be verified."
+        actions={
           <input
             type="month"
+            className="ui-input ui-month-input"
             value={month}
             onChange={(event) => setMonth(event.target.value)}
-            required
+            aria-label="Insight month"
           />
-        </label>
-      </header>
+        }
+      />
 
-      {error && <div className="alert alert-error">{error}</div>}
-
-      {loading ? (
-        <div className="centered">
-          <div className="spinner" />
-        </div>
+      {insightsQuery.isError ? (
+        <ErrorState
+          message={
+            insightsQuery.error instanceof Error
+              ? insightsQuery.error.message
+              : "Could not load insights"
+          }
+          onRetry={() => void insightsQuery.refetch()}
+        />
+      ) : insightsQuery.isLoading ? (
+        <LoadingState label="Computing insights" rows={3} />
       ) : (
         <>
-          <section className="panel insight-attribution">
+          <section className="ui-attribution">
             <div>
-              <span className="kpi-label">Generated by</span>
+              <span>Generated by</span>
               <strong>{bundle?.provider ?? "finpath-deterministic"}</strong>
             </div>
             <div>
-              <span className="kpi-label">Sources</span>
-              <span className="muted">{(bundle?.data_sources ?? []).join(", ") || "—"}</span>
+              <span>Sources</span>
+              <strong>{(bundle?.data_sources ?? []).join(", ") || "—"}</strong>
             </div>
             <div>
-              <span className="kpi-label">Period</span>
-              <span className="muted">
-                {bundle ? formatMonth(bundle.period_month) : formatMonth(`${month}-01`)}
-              </span>
+              <span>Period</span>
+              <strong>{bundle ? formatMonth(bundle.period_month) : formatMonth(`${month}-01`)}</strong>
+            </div>
+            <div>
+              <span>Warnings</span>
+              <strong>{warningCount}</strong>
             </div>
           </section>
 
-          {insights.length === 0 ? (
-            <div className="empty-state">
-              <p>
-                No observations for this month yet. Import transactions and set budgets to generate
-                grounded insights.
-              </p>
-              <Link to="/imports" className="button button-primary">
-                Import a statement
-              </Link>
-            </div>
-          ) : (
-            <div className="insight-grid">
-              {insights.map((insight) => (
-                <article key={insight.key} className="panel insight-card">
-                  <div className="insight-head">
-                    <span className={`badge ${SEVERITY_CLASS[insight.severity]}`}>
-                      {SEVERITY_LABELS[insight.severity]}
-                    </span>
-                    <span className="insight-category">{insight.category.replace(/_/g, " ")}</span>
-                  </div>
-                  <h2>{insight.title}</h2>
-                  <p className="insight-message">{insight.message}</p>
-                  {Object.keys(insight.evidence).length > 0 && (
-                    <dl className="evidence">
-                      {Object.entries(insight.evidence).map(([key, value]) => (
-                        <div key={key} className="evidence-row">
-                          <dt>{EVIDENCE_LABELS[key] ?? key.replace(/_/g, " ")}</dt>
-                          <dd>{value}</dd>
+          <div className="ui-dashboard-grid">
+            <Card className="ui-span-8">
+              <CardHeader>
+                <div>
+                  <CardTitle>Observations</CardTitle>
+                  <p className="ui-card-description">
+                    Rule-based analysis. No language model writes these numbers.
+                  </p>
+                </div>
+                <Tabs value={filter} onValueChange={(value) => setFilter(value as InsightFilter)}>
+                  <TabsList aria-label="Filter insights">
+                    <TabsTrigger value="all">All</TabsTrigger>
+                    <TabsTrigger value="warning">Warnings</TabsTrigger>
+                    <TabsTrigger value="positive">Positive</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </CardHeader>
+              <CardContent>
+                {visible.length === 0 ? (
+                  <EmptyState
+                    icon={<Sparkles size={22} />}
+                    title={insights.length === 0 ? "No observations yet" : "Nothing in this filter"}
+                    description={
+                      insights.length === 0
+                        ? "Import transactions and set budgets to generate grounded insights."
+                        : "Switch the filter to see the other observations."
+                    }
+                    action={
+                      insights.length === 0 ? (
+                        <Button asChild size="sm">
+                          <Link to="/imports">Import a statement</Link>
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                ) : (
+                  <div className="ui-insight-cards">
+                    {visible.map((insight: Insight) => (
+                      <article className="ui-insight-card" key={insight.key}>
+                        <div className="ui-insight-card-head">
+                          <Badge variant={SEVERITY_VARIANTS[insight.severity]}>
+                            {SEVERITY_LABELS[insight.severity]}
+                          </Badge>
+                          <span className="insight-category">
+                            {insight.category.replace(/_/g, " ")}
+                          </span>
                         </div>
-                      ))}
-                    </dl>
-                  )}
-                </article>
-              ))}
+                        <h3>{insight.title}</h3>
+                        <p>{insight.message}</p>
+                        {Object.keys(insight.evidence).length > 0 && (
+                          <dl className="evidence">
+                            {Object.entries(insight.evidence).map(([key, value]) => (
+                              <div key={key} className="evidence-row">
+                                <dt>{EVIDENCE_LABELS[key] ?? key.replace(/_/g, " ")}</dt>
+                                <dd>{value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <div className="ui-span-4 ui-stack">
+              <Card>
+                <CardHeader>
+                  <div>
+                    <CardTitle>Ask FinPath</CardTitle>
+                    <p className="ui-card-description">Grounded natural-language answers</p>
+                  </div>
+                  <Bot size={18} aria-hidden="true" className="ui-muted-icon" />
+                </CardHeader>
+                <CardContent>
+                  <div className="ui-ask-box">
+                    <input
+                      className="ui-input"
+                      placeholder="Ask about your money…"
+                      disabled
+                      aria-label="Ask FinPath (not yet enabled)"
+                    />
+                    <Button variant="secondary" size="icon" disabled aria-label="Send question">
+                      <Send size={15} aria-hidden="true" />
+                    </Button>
+                  </div>
+                  <p className="ui-muted">
+                    Conversational answers are not enabled yet. FinPath will only enable them after
+                    the evidence contract and response validation can guarantee that no figure is
+                    invented and no other user's data can be reached.
+                  </p>
+                  <div className="ui-question-list">
+                    {SUGGESTED_QUESTIONS.map((question) => (
+                      <button
+                        key={question}
+                        type="button"
+                        className="ui-question"
+                        disabled
+                        title="Natural-language answers are not enabled yet"
+                      >
+                        {question}
+                      </button>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <div>
+                    <CardTitle>Guardrails</CardTitle>
+                    <p className="ui-card-description">Why these insights are trustworthy</p>
+                  </div>
+                  <ShieldCheck size={18} aria-hidden="true" className="ui-muted-icon" />
+                </CardHeader>
+                <CardContent>
+                  <ul className="ui-feature-list">
+                    <li>
+                      <ShieldCheck size={16} aria-hidden="true" />
+                      Deterministic calculations are the source of truth; narration, when enabled,
+                      may only quote verified metrics.
+                    </li>
+                    <li>
+                      <ShieldCheck size={16} aria-hidden="true" />
+                      Row-level security isolates every query to your own workspace.
+                    </li>
+                    <li>
+                      <ShieldCheck size={16} aria-hidden="true" />
+                      When data is missing, FinPath says so instead of estimating a balance or return.
+                    </li>
+                  </ul>
+                </CardContent>
+              </Card>
             </div>
-          )}
+          </div>
         </>
       )}
     </div>
