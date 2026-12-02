@@ -33,8 +33,21 @@ class TransactionRead(BaseModel):
     category_kind: CategoryKind | None
     categorisation_source: CategorisationSource
     is_transfer: bool
+    transfer_group_id: UUID | None = None
     import_batch_id: UUID | None
     created_at: datetime
+
+
+class TransactionCreate(BaseModel):
+    """Payload to record a transaction manually, without a statement file."""
+
+    account_id: UUID
+    transaction_date: date
+    direction: Direction
+    amount: Money = Field(gt=0)
+    description: str = Field(min_length=1, max_length=1000)
+    reference_number: str | None = Field(default=None, max_length=200)
+    category_id: UUID | None = None
 
 
 class TransactionUpdate(BaseModel):
@@ -55,6 +68,31 @@ class TransactionList(BaseModel):
     debits: Money
     net: Money
     transfers: Money
+
+
+class TransferLinkRequest(BaseModel):
+    """Two ledger rows the user asserts are the legs of one transfer."""
+
+    transaction_id: UUID
+    counterpart_transaction_id: UUID
+
+
+class TransferPair(BaseModel):
+    """A linked transfer: one debit leg and one credit leg sharing a group id."""
+
+    transfer_group_id: UUID
+    debit_transaction_id: UUID
+    credit_transaction_id: UUID
+    amount: Money
+
+
+class TransferReconcileResult(BaseModel):
+    """Outcome of an automatic transfer pairing pass."""
+
+    pairs_created: int
+    transactions_linked: int
+    unpaired_transfer_legs: int
+    pairs: list[TransferPair]
 
 
 class CashFlowCategory(BaseModel):

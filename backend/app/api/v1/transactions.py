@@ -6,7 +6,7 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_rls_session
@@ -14,12 +14,19 @@ from app.db.models import User
 from app.schemas.transactions import (
     CashFlowRead,
     Direction,
+    TransactionCreate,
     TransactionList,
     TransactionRead,
     TransactionUpdate,
+    TransferLinkRequest,
+    TransferPair,
+    TransferReconcileResult,
 )
 from app.services import transactions as transaction_service
+from app.services import transfers as transfer_service
 from app.services.categorisation import UnknownCategoryError
+from app.services.imports import InactiveAccountError
+from app.services.transfers import TransferLinkError
 
 cashflow_router = APIRouter(tags=["cash-flow"])
 transactions_router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -38,6 +45,30 @@ async def get_cash_flow(
             detail="month must be the first day of a month",
         )
     return await transaction_service.cash_flow(session, current_user.id, month)
+
+
+@transactions_router.post("", response_model=TransactionRead, status_code=status.HTTP_201_CREATED)
+async def create_transaction(
+    payload: TransactionCreate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+) -> TransactionRead:
+    """Record a transaction manually, without a statement file."""
+    try:
+        return await transaction_service.create_transaction(session, current_user.id, payload)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Account not found"
+        ) from exc
+    except InactiveAccountError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Account '{exc}' is inactive; reactivate it before adding transactions",
+        ) from exc
+    except UnknownCategoryError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Category not found"
+        ) from exc
 
 
 @transactions_router.get("", response_model=TransactionList)
@@ -108,3 +139,56 @@ async def update_transaction(
             status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found"
         )
     return transaction
+
+
+@transactions_router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_transaction(
+    transaction_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+) -> Response:
+    """Delete a transaction; a paired transfer counterpart is unlinked first."""
+    deleted = await transaction_service.delete_transaction(
+        session, current_user.id, transaction_id
+    )
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found"
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@transactions_router.post("/transfers/reconcile", response_model=TransferReconcileResult)
+async def reconcile_transfers(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    window_days: Annotated[int, Query(ge=0, le=30)] = 3,
+) -> TransferReconcileResult:
+    """Automatically pair unlinked transfer legs within a date window."""
+    return await transfer_service.reconcile_transfers(
+        session, current_user.id, window_days=window_days
+    )
+
+
+@transactions_router.post("/transfers/link", response_model=TransferPair)
+async def link_transfer(
+    payload: TransferLinkRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+) -> TransferPair:
+    """Link two transactions as the debit/credit legs of one transfer."""
+    try:
+        return await transfer_service.link_transfer(
+            session,
+            current_user.id,
+            transaction_id=payload.transaction_id,
+            counterpart_transaction_id=payload.counterpart_transaction_id,
+        )
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found"
+        ) from exc
+    except TransferLinkError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc

@@ -1,7 +1,28 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Archive, CreditCard, Landmark, Plus, Wallet } from "lucide-react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
 
 import { ApiError, api } from "../api";
-import { Money } from "../components/Money";
+import { ConfirmationDialog } from "../components/shared/confirmation-dialog";
+import { PageHeader } from "../components/shared/page-header";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../components/ui/dialog";
+import { FormField, TextField } from "../components/ui/form-field";
+import { Input, Select } from "../components/ui/input";
+import { EmptyState, ErrorState, MetricSkeleton } from "../components/ui/states";
+import { formatDate, formatMoney } from "../lib/format";
 import type { Account, AccountType } from "../types";
 
 const accountTypes: { value: AccountType; label: string }[] = [
@@ -20,14 +41,19 @@ const typeLabels: Record<AccountType, string> = {
   wallet: "Wallet",
 };
 
-interface AccountForm {
-  name: string;
-  account_type: AccountType;
-  institution_name: string;
-  masked_account_number: string;
-  opening_balance: string;
-  opening_balance_date: string;
-}
+const accountSchema = z.object({
+  name: z.string().trim().min(1, "Give the account a name").max(120),
+  account_type: z.enum(["savings", "checking", "credit_card", "cash", "wallet"]),
+  institution_name: z.string().max(160).optional(),
+  masked_account_number: z.string().max(32).optional(),
+  opening_balance: z
+    .string()
+    .min(1, "Enter the opening balance")
+    .refine((value) => !Number.isNaN(Number(value)), "Use a valid number"),
+  opening_balance_date: z.string().min(1, "Choose the opening date"),
+});
+
+type AccountForm = z.infer<typeof accountSchema>;
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -43,38 +69,98 @@ const emptyForm: AccountForm = {
 };
 
 export default function AccountsPage() {
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<AccountForm>(emptyForm);
-  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<Account | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setAccounts(await api.get<Account[]>("/accounts"));
-      setError(null);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load accounts");
-    } finally {
-      setLoading(false);
+  const accountsQuery = useQuery({
+    queryKey: ["accounts", "all"],
+    queryFn: () => api.get<Account[]>("/accounts"),
+  });
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<AccountForm>({
+    resolver: zodResolver(accountSchema),
+    defaultValues: emptyForm,
+  });
+
+  function invalidateAccounts() {
+    for (const key of [["accounts"], ["net-worth"], ["analytics"], ["insights"]]) {
+      void queryClient.invalidateQueries({ queryKey: key });
     }
-  }, []);
+  }
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const saveMutation = useMutation({
+    mutationFn: (values: AccountForm) => {
+      const payload = {
+        name: values.name.trim(),
+        account_type: values.account_type,
+        institution_name: values.institution_name?.trim() || null,
+        masked_account_number: values.masked_account_number?.trim() || null,
+        opening_balance: values.opening_balance,
+        opening_balance_date: values.opening_balance_date,
+      };
+      return editing
+        ? api.patch<Account>(`/accounts/${editing.id}`, payload)
+        : api.post<Account>("/accounts", payload);
+    },
+    onSuccess: () => {
+      toast.success(editing ? "Account updated" : "Account added");
+      invalidateAccounts();
+      setFormOpen(false);
+      setEditing(null);
+      reset(emptyForm);
+    },
+    onError: (error) => {
+      toast.error("Could not save account", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    },
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: (account: Account) =>
+      api.patch<Account>(`/accounts/${account.id}`, { is_active: !account.is_active }),
+    onSuccess: (_, account) => {
+      toast.success(account.is_active ? "Account archived" : "Account restored", {
+        description: "Balances and imports keep their history.",
+      });
+      invalidateAccounts();
+    },
+    onError: (error) => {
+      toast.error("Could not update account", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: ({ id, force }: { id: string; force: boolean }) =>
+      api.delete(`/accounts/${id}${force ? "?confirm_delete_transactions=true" : ""}`),
+    onSuccess: () => {
+      toast.success("Account deleted");
+      invalidateAccounts();
+    },
+    onError: (error) => {
+      toast.error("Could not delete account", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    },
+  });
 
   function openCreate() {
-    setEditingId(null);
-    setForm(emptyForm);
+    setEditing(null);
+    reset({ ...emptyForm, opening_balance_date: today() });
     setFormOpen(true);
   }
 
   function openEdit(account: Account) {
-    setEditingId(account.id);
-    setForm({
+    setEditing(account);
+    reset({
       name: account.name,
       account_type: account.account_type,
       institution_name: account.institution_name ?? "",
@@ -85,263 +171,253 @@ export default function AccountsPage() {
     setFormOpen(true);
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    const payload = {
-      name: form.name.trim(),
-      account_type: form.account_type,
-      institution_name: form.institution_name.trim() || null,
-      masked_account_number: form.masked_account_number.trim() || null,
-      opening_balance: form.opening_balance,
-      opening_balance_date: form.opening_balance_date,
-    };
+  async function removeAccount(account: Account) {
     try {
-      if (editingId) {
-        await api.patch<Account>(`/accounts/${editingId}`, payload);
-      } else {
-        await api.post<Account>("/accounts", payload);
-      }
-      setFormOpen(false);
-      setForm(emptyForm);
-      setEditingId(null);
-      await load();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not save account");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function toggleActive(account: Account) {
-    try {
-      await api.patch<Account>(`/accounts/${account.id}`, { is_active: !account.is_active });
-      await load();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update account");
-    }
-  }
-
-  async function remove(account: Account) {
-    if (!window.confirm(`Delete “${account.name}”?`)) return;
-    try {
-      await api.delete(`/accounts/${account.id}`);
-      await load();
-    } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 409) {
+      await deleteMutation.mutateAsync({ id: account.id, force: false });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
         const confirmed = window.confirm(
-          `${caught.message}. Delete the account and every transaction in it?`,
+          `${error.message}\n\nDelete the account and every transaction in it? This cannot be undone.`,
         );
-        if (!confirmed) return;
-        try {
-          await api.delete(`/accounts/${account.id}?confirm_delete_transactions=true`);
-          await load();
-        } catch (nested) {
-          setError(nested instanceof Error ? nested.message : "Could not delete account");
+        if (confirmed) {
+          try {
+            await deleteMutation.mutateAsync({ id: account.id, force: true });
+          } catch {
+            // onError already reported the failure.
+          }
         }
         return;
       }
-      setError(caught instanceof Error ? caught.message : "Could not delete account");
+      // onError already reported the failure.
     }
   }
 
+  const accounts = accountsQuery.data ?? [];
   const active = accounts.filter((account) => account.is_active);
-  const cashTotal = active
-    .filter((account) => account.account_type !== "credit_card")
-    .reduce((sum, account) => sum + Number(account.derived_balance), 0);
-  const cardTotal = active
-    .filter((account) => account.account_type === "credit_card")
-    .reduce((sum, account) => sum + Number(account.derived_balance), 0);
+  const cashAccounts = active.filter((account) => account.account_type !== "credit_card");
+  const cardAccounts = active.filter((account) => account.account_type === "credit_card");
+  const cashTotal = cashAccounts.reduce((sum, account) => sum + Number(account.derived_balance), 0);
+  const cardTotal = cardAccounts.reduce((sum, account) => sum + Number(account.derived_balance), 0);
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Accounts</p>
-          <h1>Your money map</h1>
-          <p className="page-subtitle">
-            Balances are derived from opening balances plus every imported transaction.
-          </p>
-        </div>
-        <button type="button" className="button button-primary" onClick={openCreate}>
-          Add account
-        </button>
-      </header>
-
-      {error && <div className="alert alert-error">{error}</div>}
-
-      <section className="stat-grid">
-        <article className="stat-card">
-          <span>Cash & bank</span>
-          <Money value={cashTotal} />
-          <small>{active.filter((a) => a.account_type !== "credit_card").length} active accounts</small>
-        </article>
-        <article className="stat-card">
-          <span>Credit card balance</span>
-          <Money value={cardTotal} />
-          <small>{active.filter((a) => a.account_type === "credit_card").length} cards</small>
-        </article>
-        <article className="stat-card">
-          <span>Transactions tracked</span>
-          <strong>{accounts.reduce((sum, account) => sum + account.transaction_count, 0)}</strong>
-          <small>Across all accounts</small>
-        </article>
-      </section>
-
-      {formOpen && (
-        <form className="panel stack" onSubmit={handleSubmit}>
-          <div className="panel-header">
-            <h2>{editingId ? "Edit account" : "New account"}</h2>
-            <button
-              type="button"
-              className="button button-ghost"
-              onClick={() => setFormOpen(false)}
-            >
-              Cancel
-            </button>
-          </div>
-          <div className="form-grid">
-            <label className="field">
-              <span>Name</span>
-              <input
-                value={form.name}
-                onChange={(event) => setForm({ ...form, name: event.target.value })}
-                required
-                maxLength={120}
-              />
-            </label>
-            <label className="field">
-              <span>Type</span>
-              <select
-                value={form.account_type}
-                onChange={(event) =>
-                  setForm({ ...form, account_type: event.target.value as AccountType })
-                }
-              >
-                {accountTypes.map((type) => (
-                  <option key={type.value} value={type.value}>
-                    {type.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Institution</span>
-              <input
-                value={form.institution_name}
-                onChange={(event) =>
-                  setForm({ ...form, institution_name: event.target.value })
-                }
-                maxLength={160}
-                placeholder="HDFC Bank"
-              />
-            </label>
-            <label className="field">
-              <span>Masked number</span>
-              <input
-                value={form.masked_account_number}
-                onChange={(event) =>
-                  setForm({ ...form, masked_account_number: event.target.value })
-                }
-                maxLength={32}
-                placeholder="XXXX1234"
-              />
-            </label>
-            <label className="field">
-              <span>Opening balance (₹)</span>
-              <input
-                type="number"
-                step="0.0001"
-                value={form.opening_balance}
-                onChange={(event) =>
-                  setForm({ ...form, opening_balance: event.target.value })
-                }
-                required
-              />
-            </label>
-            <label className="field">
-              <span>Opening balance date</span>
-              <input
-                type="date"
-                value={form.opening_balance_date}
-                onChange={(event) =>
-                  setForm({ ...form, opening_balance_date: event.target.value })
-                }
-                required
-              />
-            </label>
-          </div>
-          <button type="submit" className="button button-primary" disabled={busy}>
-            {busy ? "Saving…" : editingId ? "Save changes" : "Create account"}
-          </button>
-        </form>
-      )}
-
-      {loading ? (
-        <div className="centered">
-          <div className="spinner" />
-        </div>
-      ) : accounts.length === 0 ? (
-        <div className="empty-state">
-          <h2>No accounts yet</h2>
-          <p>Add your first bank account or credit card to start importing statements.</p>
-          <button type="button" className="button button-primary" onClick={openCreate}>
+    <div className="ui-page">
+      <PageHeader
+        eyebrow="Money"
+        title="Your money map"
+        description="Balances are derived from the opening balance plus every credit and debit on the account. Credit cards live here as debt — never as a liability and an account at the same time."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus size={15} aria-hidden="true" />
             Add account
-          </button>
-        </div>
+          </Button>
+        }
+      />
+
+      {accountsQuery.isError ? (
+        <ErrorState
+          message={
+            accountsQuery.error instanceof Error
+              ? accountsQuery.error.message
+              : "Could not load accounts"
+          }
+          onRetry={() => void accountsQuery.refetch()}
+        />
+      ) : accountsQuery.isLoading ? (
+        <MetricSkeleton count={3} />
       ) : (
-        <section className="account-grid">
-          {accounts.map((account) => (
-            <article
-              key={account.id}
-              className={`account-card ${account.is_active ? "" : "account-card-inactive"}`}
-            >
-              <div className="account-top">
-                <div>
-                  <h3>{account.name}</h3>
-                  <small>
-                    {account.institution_name ?? "No institution"}
-                    {account.masked_account_number
-                      ? ` · ${account.masked_account_number}`
-                      : ""}
-                  </small>
-                </div>
-                <span className={`badge badge-${account.account_type}`}>
-                  {typeLabels[account.account_type]}
+        <>
+          <section className="ui-metric-grid" aria-label="Account summary">
+            <article className="ui-metric">
+              <div className="ui-metric-top">
+                <span className="ui-metric-label">Cash &amp; bank</span>
+                <span className="ui-metric-icon" aria-hidden="true">
+                  <Landmark size={17} />
                 </span>
               </div>
-              <div className="account-balance">
-                <span>Derived balance</span>
-                <Money value={account.derived_balance} />
-              </div>
-              <div className="account-meta">
-                <span>{account.transaction_count} transactions</span>
-                <span>{account.is_active ? "Active" : "Archived"}</span>
-              </div>
-              <div className="account-actions">
-                <button type="button" className="button button-ghost" onClick={() => openEdit(account)}>
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="button button-ghost"
-                  onClick={() => void toggleActive(account)}
-                >
-                  {account.is_active ? "Archive" : "Restore"}
-                </button>
-                <button
-                  type="button"
-                  className="button button-danger"
-                  onClick={() => void remove(account)}
-                >
-                  Delete
-                </button>
+              <div className="ui-metric-value">{formatMoney(cashTotal)}</div>
+              <div className="ui-metric-bottom">
+                <span className="ui-metric-hint">{cashAccounts.length} active accounts</span>
               </div>
             </article>
-          ))}
-        </section>
+            <article className="ui-metric">
+              <div className="ui-metric-top">
+                <span className="ui-metric-label">Credit card balance</span>
+                <span className="ui-metric-icon" aria-hidden="true">
+                  <CreditCard size={17} />
+                </span>
+              </div>
+              <div className="ui-metric-value">{formatMoney(cardTotal)}</div>
+              <div className="ui-metric-bottom">
+                <span className="ui-metric-hint">{cardAccounts.length} cards counted as debt</span>
+              </div>
+            </article>
+            <article className="ui-metric">
+              <div className="ui-metric-top">
+                <span className="ui-metric-label">Transactions tracked</span>
+                <span className="ui-metric-icon" aria-hidden="true">
+                  <Wallet size={17} />
+                </span>
+              </div>
+              <div className="ui-metric-value">
+                {accounts.reduce((sum, account) => sum + account.transaction_count, 0)}
+              </div>
+              <div className="ui-metric-bottom">
+                <span className="ui-metric-hint">Across all accounts</span>
+              </div>
+            </article>
+          </section>
+
+          {accounts.length === 0 ? (
+            <EmptyState
+              title="No accounts yet"
+              description="Add your first bank account or credit card to start importing statements."
+              action={<Button onClick={openCreate}>Add account</Button>}
+            />
+          ) : (
+            <section className="account-grid" aria-label="Accounts">
+              {accounts.map((account) => (
+                <article
+                  key={account.id}
+                  className={`ui-card account-card ${account.is_active ? "" : "account-card-inactive"}`}
+                >
+                  <div className="account-top">
+                    <div>
+                      <h3>{account.name}</h3>
+                      <small>
+                        {account.institution_name ?? "No institution"}
+                        {account.masked_account_number ? ` · ${account.masked_account_number}` : ""}
+                      </small>
+                    </div>
+                    <Badge variant={account.account_type === "credit_card" ? "info" : "neutral"}>
+                      {typeLabels[account.account_type]}
+                    </Badge>
+                  </div>
+                  <div className="account-balance">
+                    <span>Derived balance</span>
+                    <span className={`money ${Number(account.derived_balance) < 0 ? "money-negative" : ""}`}>
+                      {formatMoney(account.derived_balance)}
+                    </span>
+                  </div>
+                  <div className="account-meta">
+                    <span>{account.transaction_count} transactions</span>
+                    <span>Opened {formatDate(account.opening_balance_date)}</span>
+                  </div>
+                  <div className="account-actions">
+                    <Button variant="outline" size="sm" onClick={() => openEdit(account)}>
+                      Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => archiveMutation.mutate(account)}
+                      disabled={archiveMutation.isPending}
+                    >
+                      <Archive size={14} aria-hidden="true" />
+                      {account.is_active ? "Archive" : "Restore"}
+                    </Button>
+                    <ConfirmationDialog
+                      title="Delete this account?"
+                      description={`${account.name} will be removed. Accounts with transactions need a second confirmation. Archiving keeps history and hides the account from new imports.`}
+                      confirmLabel="Delete"
+                      destructive
+                      onConfirm={async () => {
+                        await removeAccount(account);
+                      }}
+                      trigger={
+                        <Button variant="danger" size="sm">
+                          Delete
+                        </Button>
+                      }
+                    />
+                  </div>
+                </article>
+              ))}
+            </section>
+          )}
+        </>
       )}
+
+      <Dialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open) setEditing(null);
+        }}
+      >
+        <DialogContent>
+          <form onSubmit={handleSubmit((values) => saveMutation.mutate(values))} noValidate>
+            <DialogHeader>
+              <DialogTitle>{editing ? "Edit account" : "New account"}</DialogTitle>
+              <DialogDescription>
+                Opening balance and date anchor the derived balance. Changing them rewrites every
+                balance shown for this account.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="form-grid ui-dialog-form">
+              <TextField
+                label="Name"
+                placeholder="HDFC savings"
+                required
+                error={errors.name?.message}
+                fieldClassName="ui-span-2"
+                {...register("name")}
+              />
+              <FormField
+                label="Account type"
+                htmlFor="account-type"
+                required
+                error={errors.account_type?.message}
+              >
+                <Select id="account-type" {...register("account_type")}>
+                  {accountTypes.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <TextField
+                label="Institution"
+                placeholder="HDFC Bank"
+                error={errors.institution_name?.message}
+                {...register("institution_name")}
+              />
+              <TextField
+                label="Masked number"
+                placeholder="XXXX1234"
+                error={errors.masked_account_number?.message}
+                {...register("masked_account_number")}
+              />
+              <TextField
+                label="Opening balance (INR)"
+                type="number"
+                step="0.0001"
+                required
+                error={errors.opening_balance?.message}
+                {...register("opening_balance")}
+              />
+              <FormField
+                label="Opening balance date"
+                htmlFor="account-opening-date"
+                required
+                error={errors.opening_balance_date?.message}
+              >
+                <Input id="account-opening-date" type="date" {...register("opening_balance_date")} />
+              </FormField>
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" type="button" onClick={() => setFormOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saveMutation.isPending}>
+                {saveMutation.isPending ? "Saving…" : editing ? "Save changes" : "Create account"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

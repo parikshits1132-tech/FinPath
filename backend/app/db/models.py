@@ -279,6 +279,9 @@ class FinancialTransaction(Base):
         Text, nullable=False, server_default="uncategorised"
     )
     is_transfer: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    transfer_group_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
     fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -309,6 +312,7 @@ class FinancialTransaction(Base):
             "category_id",
             text("transaction_date DESC"),
         ),
+        Index("ix_financial_tx_user_transfer_group", "user_id", "transfer_group_id"),
     )
 
 
@@ -427,6 +431,52 @@ class Liability(Base):
         CheckConstraint("emi_amount IS NULL OR emi_amount >= 0", name="ck_liabilities_emi_nonneg"),
         CheckConstraint("currency = 'INR'", name="ck_liabilities_currency_inr"),
         Index("ix_liabilities_user_type", "user_id", "liability_type"),
+    )
+
+
+class FinancialGoal(Base):
+    """User-defined savings or debt-repayment goal with a monthly contribution plan."""
+
+    __tablename__ = "financial_goals"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    goal_type: Mapped[str] = mapped_column(Text, nullable=False)
+    target_amount: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    current_amount: Mapped[Decimal] = mapped_column(
+        Numeric(18, 4), nullable=False, server_default=text("0")
+    )
+    monthly_contribution: Mapped[Decimal] = mapped_column(
+        Numeric(18, 4), nullable=False, server_default=text("0")
+    )
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, server_default="INR")
+    target_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "goal_type IN ('emergency_fund','savings','retirement','education',"
+            "'home_purchase','debt_repayment','other')",
+            name="ck_financial_goals_type",
+        ),
+        CheckConstraint("target_amount > 0", name="ck_financial_goals_target_pos"),
+        CheckConstraint("current_amount >= 0", name="ck_financial_goals_current_nonneg"),
+        CheckConstraint(
+            "monthly_contribution >= 0", name="ck_financial_goals_contribution_nonneg"
+        ),
+        CheckConstraint("currency = 'INR'", name="ck_financial_goals_currency_inr"),
+        Index("ix_financial_goals_user_created", "user_id", text("created_at DESC")),
     )
 
 

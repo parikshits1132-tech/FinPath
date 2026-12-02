@@ -1,102 +1,110 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { PiggyBank, Plus } from "lucide-react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
 
 import { api } from "../api";
-import { Money } from "../components/Money";
+import { ConfirmationDialog } from "../components/shared/confirmation-dialog";
+import { PageHeader } from "../components/shared/page-header";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../components/ui/dialog";
+import { FormField } from "../components/ui/form-field";
+import { Input, Select } from "../components/ui/input";
+import { Progress } from "../components/ui/feedback";
+import { EmptyState, ErrorState, LoadingState, MetricSkeleton } from "../components/ui/states";
+import { currentMonth, formatMoney, formatPercent, formatMonth } from "../lib/format";
 import type { Budget, Category } from "../types";
 
-function currentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
+const budgetSchema = z.object({
+  category_id: z.string().min(1, "Choose a category"),
+  limit_amount: z
+    .string()
+    .min(1, "Enter a monthly limit")
+    .refine((value) => !Number.isNaN(Number(value)) && Number(value) >= 0, "Use a valid amount"),
+});
 
-const emptyForm = { category_id: "", limit_amount: "0.0000" };
+type BudgetForm = z.infer<typeof budgetSchema>;
 
 export default function BudgetsPage() {
+  const queryClient = useQueryClient();
   const [month, setMonth] = useState(currentMonth());
-  const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState(emptyForm);
-  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<Budget | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setBudgets(await api.get<Budget[]>(`/budgets?month=${month}-01`));
-      setError(null);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load budgets");
-    } finally {
-      setLoading(false);
+  const budgetsQuery = useQuery({
+    queryKey: ["budgets", month],
+    queryFn: () => api.get<Budget[]>(`/budgets?month=${month}-01`),
+  });
+  const categoriesQuery = useQuery({
+    queryKey: ["categories"],
+    queryFn: () => api.get<Category[]>("/categories"),
+  });
+
+  const budgets = budgetsQuery.data ?? [];
+  const categories = (categoriesQuery.data ?? []).filter(
+    (category) => category.kind === "expense",
+  );
+
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<BudgetForm>({
+    resolver: zodResolver(budgetSchema),
+    defaultValues: { category_id: "", limit_amount: "0.0000" },
+  });
+
+  function invalidate() {
+    for (const key of [["budgets"], ["insights"], ["analytics"], ["cash-flow"]]) {
+      void queryClient.invalidateQueries({ queryKey: key });
     }
-  }, [month]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  useEffect(() => {
-    async function loadCategories() {
-      try {
-        const all = await api.get<Category[]>("/categories");
-        setCategories(all.filter((category) => category.kind === "expense"));
-      } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "Could not load categories");
-      }
-    }
-    void loadCategories();
-  }, []);
-
-  function openCreate() {
-    setEditingId(null);
-    setForm(emptyForm);
-    setFormOpen(true);
   }
 
-  function openEdit(budget: Budget) {
-    setEditingId(budget.id);
-    setForm({ category_id: budget.category_id, limit_amount: budget.limit_amount });
-    setFormOpen(true);
-  }
-
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      if (editingId) {
-        await api.patch<Budget>(`/budgets/${editingId}`, {
-          limit_amount: form.limit_amount,
-        });
-      } else {
-        await api.post<Budget>("/budgets", {
-          category_id: form.category_id,
-          period_month: `${month}-01`,
-          limit_amount: form.limit_amount,
-        });
-      }
+  const saveMutation = useMutation({
+    mutationFn: (values: BudgetForm) =>
+      editing
+        ? api.patch<Budget>(`/budgets/${editing.id}`, { limit_amount: values.limit_amount })
+        : api.post<Budget>("/budgets", {
+            category_id: values.category_id,
+            period_month: `${month}-01`,
+            limit_amount: values.limit_amount,
+          }),
+    onSuccess: () => {
+      toast.success(editing ? "Budget updated" : "Budget created", {
+        description: `For ${formatMonth(`${month}-01`)}.`,
+      });
+      invalidate();
       setFormOpen(false);
-      setForm(emptyForm);
-      setEditingId(null);
-      await load();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not save budget");
-    } finally {
-      setBusy(false);
-    }
-  }
+      setEditing(null);
+      reset({ category_id: "", limit_amount: "0.0000" });
+    },
+    onError: (error) => {
+      toast.error("Could not save budget", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    },
+  });
 
-  async function remove(budget: Budget) {
-    if (!window.confirm(`Delete the ${budget.category_name} budget?`)) return;
-    try {
-      await api.delete(`/budgets/${budget.id}`);
-      await load();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not delete budget");
-    }
-  }
+  const deleteMutation = useMutation({
+    mutationFn: (budget: Budget) => api.delete(`/budgets/${budget.id}`),
+    onSuccess: () => {
+      toast.success("Budget deleted");
+      invalidate();
+    },
+    onError: (error) => {
+      toast.error("Could not delete budget", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    },
+  });
 
   const budgeted = budgets.reduce((sum, budget) => sum + Number(budget.limit_amount), 0);
   const spent = budgets.reduce((sum, budget) => sum + Number(budget.spent_amount), 0);
@@ -104,180 +112,268 @@ export default function BudgetsPage() {
   const unbudgeted = categories.filter(
     (category) => !budgets.some((budget) => budget.category_id === category.id),
   );
+  const utilisation = budgeted > 0 ? (spent / budgeted) * 100 : 0;
+
+  function openCreate() {
+    setEditing(null);
+    reset({ category_id: "", limit_amount: "0.0000" });
+    setFormOpen(true);
+  }
+
+  function openEdit(budget: Budget) {
+    setEditing(budget);
+    reset({ category_id: budget.category_id, limit_amount: budget.limit_amount });
+    setFormOpen(true);
+  }
+
+  const categoryChoices = editing
+    ? categories
+    : unbudgeted.filter((category) => category.kind === "expense");
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Budgets</p>
-          <h1>Spend with a ceiling</h1>
-          <p className="page-subtitle">
-            Monthly limits per expense category, with spend derived from your transactions.
-          </p>
-        </div>
-        <button type="button" className="button button-primary" onClick={openCreate}>
-          Add budget
-        </button>
-      </header>
+    <div className="ui-page">
+      <PageHeader
+        eyebrow="Money"
+        title="Spend with a ceiling"
+        description="Monthly limits per expense category. Spend is derived from your ledger, with transfers excluded."
+        actions={
+          <>
+            <Input
+              type="month"
+              className="ui-month-input"
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+              aria-label="Budget month"
+            />
+            <Button onClick={openCreate}>
+              <Plus size={15} aria-hidden="true" />
+              Add budget
+            </Button>
+          </>
+        }
+      />
 
-      {error && <div className="alert alert-error">{error}</div>}
-
-      <section className="stat-grid stat-grid-4">
-        <article className="stat-card">
-          <span>Budgeted</span>
-          <Money value={budgeted} />
-          <small>{budgets.length} categories</small>
-        </article>
-        <article className="stat-card">
-          <span>Spent</span>
-          <Money value={spent} />
-          <small>Transfers excluded</small>
-        </article>
-        <article className="stat-card">
-          <span>Remaining</span>
-          <Money value={budgeted - spent} />
-          <small>Against all limits</small>
-        </article>
-        <article className="stat-card">
-          <span>Over budget</span>
-          <strong>{overCount}</strong>
-          <small>{overCount === 0 ? "All under control" : "Categories overspent"}</small>
-        </article>
-      </section>
-
-      <label className="field field-inline">
-        <span>Month</span>
-        <input
-          type="month"
-          value={month}
-          onChange={(event) => {
-            setLoading(true);
-            setMonth(event.target.value);
-          }}
-          required
+      {budgetsQuery.isError ? (
+        <ErrorState
+          message={
+            budgetsQuery.error instanceof Error
+              ? budgetsQuery.error.message
+              : "Could not load budgets"
+          }
+          onRetry={() => void budgetsQuery.refetch()}
         />
-      </label>
-
-      {formOpen && (
-        <form className="panel stack" onSubmit={handleSubmit}>
-          <div className="panel-header">
-            <h2>{editingId ? "Edit budget" : "New budget"}</h2>
-            <button
-              type="button"
-              className="button button-ghost"
-              onClick={() => setFormOpen(false)}
-            >
-              Cancel
-            </button>
-          </div>
-          <div className="form-grid">
-            <label className="field">
-              <span>Category</span>
-              <select
-                value={form.category_id}
-                onChange={(event) => setForm({ ...form, category_id: event.target.value })}
-                disabled={Boolean(editingId)}
-                required
-              >
-                <option value="" disabled>
-                  Select an expense category
-                </option>
-                {(editingId ? categories : unbudgeted).map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Monthly limit (₹)</span>
-              <input
-                type="number"
-                step="0.0001"
-                min="0"
-                value={form.limit_amount}
-                onChange={(event) => setForm({ ...form, limit_amount: event.target.value })}
-                required
-              />
-            </label>
-          </div>
-          <button type="submit" className="button button-primary" disabled={busy}>
-            {busy ? "Saving…" : editingId ? "Save changes" : "Create budget"}
-          </button>
-        </form>
-      )}
-
-      {loading ? (
-        <div className="centered">
-          <div className="spinner" />
-        </div>
-      ) : budgets.length === 0 ? (
-        <div className="empty-state">
-          <h2>No budgets for this month</h2>
-          <p>Set a limit on an expense category to start tracking your spending.</p>
-          <button type="button" className="button button-primary" onClick={openCreate}>
-            Add budget
-          </button>
-        </div>
+      ) : budgetsQuery.isLoading ? (
+        <MetricSkeleton />
       ) : (
-        <section className="panel stack">
-          {budgets.map((budget) => {
-            const percent = Math.max(0, Math.min(100, budget.percent_used));
-            return (
-              <article key={budget.id} className="budget-row">
-                <div className="budget-head">
-                  <div>
-                    <h3>{budget.category_name}</h3>
-                    <small className="muted">
-                      <Money value={budget.spent_amount} /> of{" "}
-                      <Money value={budget.limit_amount} />
-                    </small>
-                  </div>
-                  <div className="budget-actions">
-                    <span
-                      className={`badge ${
-                        budget.is_over_budget ? "badge-danger" : "badge-success"
-                      }`}
-                    >
-                      {budget.is_over_budget ? "Over budget" : `${percent.toFixed(0)}% used`}
-                    </span>
-                    <button
-                      type="button"
-                      className="button button-ghost"
-                      onClick={() => openEdit(budget)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-danger"
-                      onClick={() => void remove(budget)}
-                    >
-                      Delete
-                    </button>
-                  </div>
+        <>
+          <section className="ui-metric-grid" aria-label="Budget summary">
+            <article className="ui-metric">
+              <div className="ui-metric-top">
+                <span className="ui-metric-label">Budgeted</span>
+                <span className="ui-metric-icon" aria-hidden="true">
+                  <PiggyBank size={17} />
+                </span>
+              </div>
+              <div className="ui-metric-value">{formatMoney(budgeted)}</div>
+              <div className="ui-metric-bottom">
+                <span className="ui-metric-hint">{budgets.length} categories</span>
+              </div>
+            </article>
+            <article className="ui-metric">
+              <div className="ui-metric-top">
+                <span className="ui-metric-label">Spent</span>
+              </div>
+              <div className="ui-metric-value">{formatMoney(spent)}</div>
+              <div className="ui-metric-bottom">
+                <span className="ui-metric-hint">Transfers excluded</span>
+              </div>
+            </article>
+            <article className="ui-metric">
+              <div className="ui-metric-top">
+                <span className="ui-metric-label">Remaining</span>
+              </div>
+              <div className="ui-metric-value">{formatMoney(budgeted - spent)}</div>
+              <div className="ui-metric-bottom">
+                <span className="ui-metric-hint">{formatPercent(utilisation)} of limits used</span>
+              </div>
+            </article>
+            <article className={`ui-metric ${overCount > 0 ? "ui-metric-negative" : "ui-metric-positive"}`}>
+              <div className="ui-metric-top">
+                <span className="ui-metric-label">Over budget</span>
+              </div>
+              <div className="ui-metric-value">{overCount}</div>
+              <div className="ui-metric-bottom">
+                <span className="ui-metric-hint">
+                  {overCount === 0 ? "All under control" : "Categories overspent"}
+                </span>
+              </div>
+            </article>
+          </section>
+
+          {budgetsQuery.isLoading ? (
+            <LoadingState rows={2} />
+          ) : budgets.length === 0 ? (
+            <EmptyState
+              title="No budgets for this month"
+              description="Set a limit on an expense category to start tracking utilisation."
+              action={<Button onClick={openCreate}>Add budget</Button>}
+            />
+          ) : (
+            <div className="ui-module-grid">
+              {budgets.map((budget) => {
+                const percent = Math.max(0, budget.percent_used);
+                const near = !budget.is_over_budget && percent >= 80;
+                return (
+                  <Card key={budget.id}>
+                    <CardHeader>
+                      <div>
+                        <CardTitle>{budget.category_name}</CardTitle>
+                        <p className="ui-card-description">
+                          {formatMoney(budget.spent_amount)} of {formatMoney(budget.limit_amount)}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={budget.is_over_budget ? "danger" : near ? "warning" : "success"}
+                      >
+                        {budget.is_over_budget
+                          ? "Over budget"
+                          : near
+                            ? `${percent.toFixed(0)}% · near limit`
+                            : `${percent.toFixed(0)}% used`}
+                      </Badge>
+                    </CardHeader>
+                    <CardContent>
+                      <Progress
+                        value={Math.min(100, percent)}
+                        tone={budget.is_over_budget ? "danger" : near ? "primary" : "success"}
+                      />
+                      <dl className="ui-detail-list ui-budget-detail">
+                        <div>
+                          <dt>Remaining</dt>
+                          <dd>{formatMoney(budget.remaining_amount)}</dd>
+                        </div>
+                        <div>
+                          <dt>Variance</dt>
+                          <dd>{formatMoney(budget.variance_amount)}</dd>
+                        </div>
+                      </dl>
+                      <div className="ui-inline-actions">
+                        <Button variant="outline" size="sm" onClick={() => openEdit(budget)}>
+                          Edit limit
+                        </Button>
+                        <ConfirmationDialog
+                          title="Delete this budget?"
+                          description={`The ${budget.category_name} limit for ${formatMonth(budget.period_month)} will be removed. Transactions are not affected.`}
+                          confirmLabel="Delete"
+                          destructive
+                          onConfirm={async () => {
+                            try {
+                              await deleteMutation.mutateAsync(budget);
+                            } catch {
+                              // onError already surfaced the problem.
+                            }
+                          }}
+                          trigger={
+                            <Button variant="danger" size="sm">
+                              Delete
+                            </Button>
+                          }
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+
+          {unbudgeted.length > 0 && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Not budgeted yet</CardTitle>
+                  <p className="ui-card-description">
+                    Expense categories without a limit this month. Their spending is not capped.
+                  </p>
                 </div>
-                <div className="progress" role="progressbar" aria-valuenow={percent}>
-                  <div
-                    className={`progress-fill ${
-                      budget.is_over_budget ? "progress-over" : ""
-                    }`}
-                    style={{ width: `${percent}%` }}
-                  />
+              </CardHeader>
+              <CardContent>
+                <div className="ui-chip-row">
+                  {unbudgeted.map((category) => (
+                    <Badge key={category.id} variant="outline">
+                      {category.name}
+                    </Badge>
+                  ))}
                 </div>
-                <div className="budget-meta">
-                  <span>
-                    Remaining: <Money value={budget.remaining_amount} />
-                  </span>
-                  <span>
-                    Variance: <Money value={budget.variance_amount} />
-                  </span>
-                </div>
-              </article>
-            );
-          })}
-        </section>
+              </CardContent>
+            </Card>
+          )}
+        </>
       )}
+
+      <Dialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open) setEditing(null);
+        }}
+      >
+        <DialogContent>
+          <form onSubmit={handleSubmit((values) => saveMutation.mutate(values))} noValidate>
+            <DialogHeader>
+              <DialogTitle>{editing ? "Edit budget" : "New budget"}</DialogTitle>
+              <DialogDescription>
+                Limits apply to {formatMonth(`${month}-01`)}. Spend is computed from your ledger,
+                never entered by hand.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="form-grid ui-dialog-form">
+              <FormField
+                label="Category"
+                htmlFor="budget-category"
+                required
+                error={errors.category_id?.message}
+                className="ui-span-2"
+              >
+                <Select id="budget-category" disabled={Boolean(editing)} {...register("category_id")}>
+                  <option value="">Select an expense category</option>
+                  {categoryChoices.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField
+                label="Monthly limit (INR)"
+                htmlFor="budget-limit"
+                required
+                error={errors.limit_amount?.message}
+                className="ui-span-2"
+              >
+                <Input
+                  id="budget-limit"
+                  type="number"
+                  step="0.0001"
+                  min="0"
+                  inputMode="decimal"
+                  {...register("limit_amount")}
+                />
+              </FormField>
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" type="button" onClick={() => setFormOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saveMutation.isPending}>
+                {saveMutation.isPending ? "Saving…" : editing ? "Save changes" : "Create budget"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

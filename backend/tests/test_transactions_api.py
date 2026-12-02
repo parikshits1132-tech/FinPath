@@ -203,3 +203,191 @@ async def test_transactions_and_cash_flow_are_isolated_between_users(
     )
     assert flow.json()["income"] == "0.0000"
     assert flow.json()["expenses"] == "0.0000"
+
+
+async def test_create_and_delete_transaction_manually(client: AsyncClient) -> None:
+    """A manually entered row is persisted, listed, then deleted."""
+    _, headers = await register_and_login(client, "manual-entry@example.com")
+    account = await create_account(client, headers, name="Manual Entry Account")
+    groceries_id = await category_id_by_name(client, headers, "Groceries")
+
+    created = await client.post(
+        "/api/v1/transactions",
+        headers=headers,
+        json={
+            "account_id": str(account["id"]),
+            "transaction_date": "2026-11-10",
+            "direction": "debit",
+            "amount": "1234.5000",
+            "description": "  MANUAL  COFFEE  ",
+            "category_id": str(groceries_id),
+        },
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["amount"] == "1234.5000"
+    assert body["description_raw"] == "MANUAL  COFFEE"
+    assert body["description_clean"] == "MANUAL COFFEE"
+    assert body["categorisation_source"] == "manual"
+    assert body["is_transfer"] is False
+    assert body["import_batch_id"] is None
+    transaction_id = body["id"]
+
+    listing = await fetch_transactions(client, headers, limit=10)
+    assert listing["total"] == 1
+    assert listing["debits"] == "1234.5000"
+
+    deleted = await client.delete(f"/api/v1/transactions/{transaction_id}", headers=headers)
+    assert deleted.status_code == 204
+    gone = await client.get(f"/api/v1/transactions/{transaction_id}", headers=headers)
+    assert gone.status_code == 404
+    assert (await fetch_transactions(client, headers))["total"] == 0
+
+
+async def test_manual_transfer_category_flags_row(client: AsyncClient) -> None:
+    """Choosing a transfer category flags the row and excludes it from totals."""
+    _, headers = await register_and_login(client, "manual-transfer@example.com")
+    account = await create_account(client, headers, name="Transfer Account")
+    transfer_id = await category_id_by_name(client, headers, "Self Transfer & Card Payment")
+
+    created = await client.post(
+        "/api/v1/transactions",
+        headers=headers,
+        json={
+            "account_id": str(account["id"]),
+            "transaction_date": "2026-11-11",
+            "direction": "debit",
+            "amount": "5000.0000",
+            "description": "MOVE TO SAVINGS",
+            "category_id": str(transfer_id),
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["is_transfer"] is True
+
+    listing = await fetch_transactions(client, headers, limit=10)
+    assert listing["debits"] == "0.0000"
+    assert listing["transfers"] == "5000.0000"
+
+
+async def test_manual_entry_without_category_is_uncategorised(client: AsyncClient) -> None:
+    """Omitting the category stores an uncategorised, non-transfer row."""
+    _, headers = await register_and_login(client, "manual-uncategorised@example.com")
+    account = await create_account(client, headers, name="Uncategorised Account")
+
+    created = await client.post(
+        "/api/v1/transactions",
+        headers=headers,
+        json={
+            "account_id": str(account["id"]),
+            "transaction_date": "2026-11-12",
+            "direction": "credit",
+            "amount": "900.0000",
+            "description": "CASH BACK",
+        },
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["category_id"] is None
+    assert body["category_name"] is None
+    assert body["categorisation_source"] == "uncategorised"
+    assert body["is_transfer"] is False
+
+
+async def test_manual_entry_rejects_invalid_payloads(client: AsyncClient) -> None:
+    """Unknown accounts/categories are 404 and non-positive amounts are 422."""
+    _, headers = await register_and_login(client, "manual-invalid@example.com")
+    account = await create_account(client, headers, name="Validation Account")
+
+    payload = {
+        "account_id": str(account["id"]),
+        "transaction_date": "2026-11-13",
+        "direction": "debit",
+        "amount": "100.0000",
+        "description": "VALID",
+    }
+
+    missing_account = await client.post(
+        "/api/v1/transactions",
+        headers=headers,
+        json={**payload, "account_id": "00000000-0000-0000-0000-000000000009"},
+    )
+    assert missing_account.status_code == 404
+
+    missing_category = await client.post(
+        "/api/v1/transactions",
+        headers=headers,
+        json={**payload, "category_id": "00000000-0000-0000-0000-000000000009"},
+    )
+    assert missing_category.status_code == 404
+
+    zero_amount = await client.post(
+        "/api/v1/transactions", headers=headers, json={**payload, "amount": "0"}
+    )
+    assert zero_amount.status_code == 422
+
+
+async def test_manual_entry_is_isolated_between_users(client: AsyncClient) -> None:
+    """Another user cannot see or delete a manually entered row."""
+    _, headers_a = await register_and_login(client, "manual-owner@example.com")
+    _, headers_b = await register_and_login(client, "manual-intruder@example.com")
+    account = await create_account(client, headers_a, name="Owned Account")
+
+    created = await client.post(
+        "/api/v1/transactions",
+        headers=headers_a,
+        json={
+            "account_id": str(account["id"]),
+            "transaction_date": "2026-11-14",
+            "direction": "debit",
+            "amount": "250.0000",
+            "description": "PRIVATE",
+        },
+    )
+    assert created.status_code == 201, created.text
+    transaction_id = created.json()["id"]
+
+    assert (await fetch_transactions(client, headers_b))["total"] == 0
+    intruder_delete = await client.delete(
+        f"/api/v1/transactions/{transaction_id}", headers=headers_b
+    )
+    assert intruder_delete.status_code == 404
+
+
+async def test_deleting_transfer_leg_unlinks_counterpart(client: AsyncClient) -> None:
+    """Deleting one leg clears the transfer group id on the surviving leg."""
+    user_id, headers = await register_and_login(client, "manual-transfer-delete@example.com")
+    source = await create_account(client, headers, name="Leg Source")
+    target = await create_account(client, headers, name="Leg Target", account_type="wallet")
+
+    debit_id = await add_transaction(
+        user_id,
+        UUID(str(source["id"])),
+        direction="debit",
+        amount="4000.0000",
+        transaction_date=date(2026, 11, 15),
+        description="TRANSFER OUT",
+        is_transfer=True,
+    )
+    credit_id = await add_transaction(
+        user_id,
+        UUID(str(target["id"])),
+        direction="credit",
+        amount="4000.0000",
+        transaction_date=date(2026, 11, 15),
+        description="TRANSFER IN",
+        is_transfer=True,
+    )
+    link = await client.post(
+        "/api/v1/transactions/transfers/link",
+        headers=headers,
+        json={"transaction_id": str(debit_id), "counterpart_transaction_id": str(credit_id)},
+    )
+    assert link.status_code == 200, link.text
+
+    deleted = await client.delete(f"/api/v1/transactions/{debit_id}", headers=headers)
+    assert deleted.status_code == 204
+
+    surviving = await client.get(f"/api/v1/transactions/{credit_id}", headers=headers)
+    assert surviving.status_code == 200
+    assert surviving.json()["transfer_group_id"] is None

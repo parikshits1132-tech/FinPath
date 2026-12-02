@@ -1,7 +1,12 @@
+import { ArrowRight, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 
 import { useAuth } from "../auth";
+import { Button } from "../components/ui/button";
+import { FormField } from "../components/ui/form-field";
+import { Input } from "../components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 
 export default function LoginPage() {
   const { user, login, register } = useAuth();
@@ -12,7 +17,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to="/accounts" replace />;
+  if (user) return <Navigate to="/dashboard" replace />;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -34,54 +39,69 @@ export default function LoginPage() {
   return (
     <div className="auth-page">
       <section className="auth-hero">
-        <div className="brand brand-large">
-          <span className="brand-mark">₹</span>
-          <div>
+        <div className="ui-brand auth-brand">
+          <span className="ui-brand-mark">₹</span>
+          <span className="ui-brand-text">
             <strong>FinPath</strong>
             <small>Money, clearly</small>
-          </div>
+          </span>
         </div>
-        <h1>Know where every rupee goes.</h1>
-        <p>
-          Import bank statements, categorise transactions, and watch your cash flow and net
-          worth take shape — all in one private workspace.
-        </p>
+        <div>
+          <p className="ui-eyebrow auth-eyebrow">Private financial workspace</p>
+          <h1>Know where every rupee goes.</h1>
+          <p>
+            Import bank statements, categorise transactions, and watch your cash flow and net worth
+            take shape — grounded in your own records.
+          </p>
+        </div>
         <ul className="auth-points">
-          <li>Statement imports with duplicate protection</li>
-          <li>Derived balances, never stale snapshots</li>
-          <li>Transfers excluded from spending insights</li>
+          <li>
+            <TrendingUp size={16} aria-hidden="true" />
+            Statement imports with duplicate protection and Excel support
+          </li>
+          <li>
+            <ShieldCheck size={16} aria-hidden="true" />
+            Row-level security, derived balances, and transfer-aware totals
+          </li>
+          <li>
+            <Sparkles size={16} aria-hidden="true" />
+            Evidence-backed insights that never fabricate a number
+          </li>
         </ul>
+        <p className="auth-footnote">
+          FinPath does not provide investment advice. Deterministic calculations are the source of
+          truth.
+        </p>
       </section>
 
       <section className="auth-card">
-        <div className="tabs">
-          <button
-            type="button"
-            className={mode === "login" ? "tab tab-active" : "tab"}
-            onClick={() => {
-              setMode("login");
-              setError(null);
-            }}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            className={mode === "register" ? "tab tab-active" : "tab"}
-            onClick={() => {
-              setMode("register");
-              setError(null);
-            }}
-          >
-            Create account
-          </button>
+        <div>
+          <h2>Welcome {mode === "login" ? "back" : "to FinPath"}</h2>
+          <p className="ui-muted">
+            {mode === "login"
+              ? "Sign in to continue to your dashboard."
+              : "Create a private workspace for your financial picture."}
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="stack">
+        <Tabs
+          value={mode}
+          onValueChange={(value) => {
+            setMode(value as "login" | "register");
+            setError(null);
+          }}
+        >
+          <TabsList aria-label="Authentication mode">
+            <TabsTrigger value="login">Sign in</TabsTrigger>
+            <TabsTrigger value="register">Create account</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        <form onSubmit={handleSubmit} className="ui-stack" noValidate>
           {mode === "register" && (
-            <label className="field">
-              <span>Full name</span>
-              <input
+            <FormField label="Full name" htmlFor="auth-name" required>
+              <Input
+                id="auth-name"
                 value={fullName}
                 onChange={(event) => setFullName(event.target.value)}
                 required
@@ -89,21 +109,26 @@ export default function LoginPage() {
                 maxLength={120}
                 autoComplete="name"
               />
-            </label>
+            </FormField>
           )}
-          <label className="field">
-            <span>Email</span>
-            <input
+          <FormField label="Email" htmlFor="auth-email" required>
+            <Input
+              id="auth-email"
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
               autoComplete="email"
             />
-          </label>
-          <label className="field">
-            <span>Password</span>
-            <input
+          </FormField>
+          <FormField
+            label="Password"
+            htmlFor="auth-password"
+            hint={mode === "register" ? "At least 8 characters." : undefined}
+            required
+          >
+            <Input
+              id="auth-password"
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -112,14 +137,18 @@ export default function LoginPage() {
               maxLength={128}
               autoComplete={mode === "login" ? "current-password" : "new-password"}
             />
-            {mode === "register" && <small>At least 8 characters.</small>}
-          </label>
+          </FormField>
 
-          {error && <div className="alert alert-error">{error}</div>}
+          {error && (
+            <p className="ui-form-error" role="alert">
+              {error}
+            </p>
+          )}
 
-          <button type="submit" className="button button-primary button-block" disabled={busy}>
+          <Button type="submit" size="lg" className="ui-full-button" disabled={busy}>
             {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
-          </button>
+            {!busy && <ArrowRight size={15} aria-hidden="true" />}
+          </Button>
         </form>
       </section>
     </div>

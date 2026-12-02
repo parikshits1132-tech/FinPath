@@ -1300,3 +1300,288 @@ select {
     gap: 4px;
   }
 }
+
+/* Navigation sections */
+
+.nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-section + .nav-section {
+  margin-top: 14px;
+}
+
+.nav-section-title {
+  margin: 0 0 2px;
+  padding: 0 14px;
+  color: #7f988e;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.nav {
+  overflow-y: auto;
+}
+
+/* Goals */
+
+.goal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.goal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.goal-card:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.goal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.goal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.goal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Insights */
+
+.insight-attribution {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.insight-attribution > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.insight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+
+.insight-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.insight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.insight-category {
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.insight-message {
+  color: var(--muted);
+}
+
+.evidence {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+
+.evidence-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.82rem;
+}
+
+.evidence-row dt {
+  color: var(--muted);
+}
+
+.evidence-row dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.mini-insight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.mini-insight p {
+  font-size: 0.85rem;
+}
+
+/* Reports */
+
+.flow-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 200px;
+  margin-bottom: 20px;
+}
+
+.flow-bar {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+}
+
+.flow-pair {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.flow-track {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  background: var(--surface-muted);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.flow-fill {
+  width: 100%;
+  border-radius: 5px 5px 0 0;
+  transition: height 200ms ease;
+}
+
+.flow-fill-income {
+  background: linear-gradient(180deg, #14b8a6, #0f766e);
+}
+
+.flow-fill-expense {
+  background: linear-gradient(180deg, #f97066, #b42318);
+}
+
+.flow-bar small {
+  color: var(--muted);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.legend-swatch-income {
+  background: var(--primary);
+}
+
+.legend-swatch-expense {
+  background: var(--danger);
+}
+
+.allocation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.allocation-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.allocation-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.allocation-head > span:first-child {
+  font-weight: 600;
+}
+
+.allocation-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.allocation-total-strong {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0;
+  font-size: 1.1rem;
+}
+
+.allocation-note {
+  margin-top: 12px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 900px) {
+  .flow-chart {
+    height: 150px;
+    gap: 4px;
+  }
+
+  .flow-bar small {
+    display: none;
+  }
+}

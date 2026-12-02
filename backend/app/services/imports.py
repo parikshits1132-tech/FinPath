@@ -21,6 +21,7 @@ from finpath_core.ingestion import (
     ParseResult,
     UnsupportedStatementError,
     parse_bank_csv,
+    parse_statement_excel,
 )
 from finpath_core.parquet import records_to_parquet_bytes
 from sqlalchemy import func, select
@@ -38,7 +39,19 @@ from app.services.storage import ObjectStorage
 PARSER_REGISTRY: dict[str, Any] = {
     "bank_csv": parse_bank_csv,
     "indian_bank_csv": parse_bank_csv,
+    "credit_card_csv": parse_bank_csv,
+    "excel": parse_statement_excel,
 }
+
+
+def content_type_for(filename: str) -> str:
+    """Return the object-store content type for a statement upload."""
+    lowered = filename.lower()
+    if lowered.endswith(".xlsx"):
+        return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    if lowered.endswith(".xls"):
+        return "application/vnd.ms-excel"
+    return "text/csv"
 
 
 class InactiveAccountError(Exception):
@@ -174,7 +187,7 @@ async def process_import(
     session.add(batch)
     await session.flush()
 
-    storage.put_object(raw_key, content, "text/csv")
+    storage.put_object(raw_key, content, content_type_for(safe_name))
 
     try:
         parsed: ParseResult = parser(content)
@@ -316,7 +329,7 @@ async def list_row_errors(
     return list((await session.execute(stmt)).scalars().all())
 
 
-async def _next_free_occurrence_index(
+async def next_free_fingerprint(
     session: AsyncSession,
     *,
     user_id: UUID,
@@ -327,6 +340,11 @@ async def _next_free_occurrence_index(
     description_clean: str,
     reference_number: str | None,
 ) -> tuple[int, str]:
+    """Return the lowest unused ``(occurrence_index, fingerprint)`` for a row.
+
+    Used by both import correction and manual entry so a new ledger row never
+    collides with the ``uq_financial_tx_user_fingerprint`` constraint.
+    """
     for index in range(10_000):
         fingerprint = compute_fingerprint(
             user_id=str(user_id),
@@ -397,7 +415,7 @@ async def resolve_row_error(
         reference_number = corrected_payload.get("reference_number")
         reference_text = str(reference_number).strip() if reference_number else None
 
-        _, fingerprint = await _next_free_occurrence_index(
+        _, fingerprint = await next_free_fingerprint(
             session,
             user_id=user_id,
             account_id=batch.account_id,

@@ -1,374 +1,667 @@
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowDownToLine,
+  ArrowUpRight,
+  Landmark,
+  PiggyBank,
+  Plus,
+  Sparkles,
+  Target,
+  Upload,
+} from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
-import { Money, formatDate, formatMonth } from "../components/Money";
-import type { Account, Budget, CashFlow, NetWorthSeries, TransactionList } from "../types";
+import { CashFlowChart } from "../components/charts/cash-flow-chart";
+import { AllocationDonut, SpendingDonut } from "../components/charts/donut-charts";
+import { NetWorthAreaChart } from "../components/charts/net-worth-chart";
+import { ChartCard } from "../components/shared/chart-card";
+import { MetricCard } from "../components/shared/metric-card";
+import { PageHeader } from "../components/shared/page-header";
+import { Badge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Progress, Skeleton } from "../components/ui/feedback";
+import { EmptyState, ErrorState, MetricSkeleton } from "../components/ui/states";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
+import {
+  currentMonth,
+  formatDate,
+  formatMoney,
+  formatMonth,
+  formatMonthShort,
+  formatPercent,
+} from "../lib/format";
+import type {
+  Account,
+  Allocation,
+  Budget,
+  CashFlow,
+  CashFlowPoint,
+  CashFlowSeries,
+  Goal,
+  InsightSeverity,
+  InsightsBundle,
+  NetWorthSeries,
+  TransactionList,
+} from "../types";
 
-const TRANSACTION_LIMIT = 8;
-const WINDOW_MONTHS = 12;
-const TOP_CATEGORIES = 8;
+type PeriodView = "month" | "year";
 
-function currentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+const WINDOW_MONTHS = 24;
+
+function percentChange(current: number, previous: number | null): number | null {
+  if (previous === null || previous === 0 || !Number.isFinite(previous)) return null;
+  return ((current - previous) / Math.abs(previous)) * 100;
+}
+
+function aggregateByYear(points: CashFlowPoint[]): CashFlowPoint[] {
+  const buckets = new Map<string, CashFlowPoint>();
+  for (const point of points) {
+    const year = point.month.slice(0, 4);
+    const existing = buckets.get(year);
+    if (!existing) {
+      buckets.set(year, { ...point, month: year });
+      continue;
+    }
+    const income = Number(existing.income) + Number(point.income);
+    const expenses = Number(existing.expenses) + Number(point.expenses);
+    const net = Number(existing.net) + Number(point.net);
+    buckets.set(year, {
+      month: year,
+      income: income.toFixed(4),
+      expenses: expenses.toFixed(4),
+      net: net.toFixed(4),
+      savings_rate: income > 0 ? Number(((net / income) * 100).toFixed(2)) : 0,
+      transfers_excluded: (
+        Number(existing.transfers_excluded) + Number(point.transfers_excluded)
+      ).toFixed(4),
+    });
+  }
+  return [...buckets.values()].sort((a, b) => a.month.localeCompare(b.month));
+}
+
+function severityVariant(severity: InsightSeverity) {
+  if (severity === "warning") return "warning" as const;
+  if (severity === "positive") return "success" as const;
+  return "info" as const;
 }
 
 export default function DashboardPage() {
   const [month, setMonth] = useState(currentMonth());
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [transactions, setTransactions] = useState<TransactionList | null>(null);
-  const [cashFlow, setCashFlow] = useState<CashFlow | null>(null);
-  const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [netWorth, setNetWorth] = useState<NetWorthSeries | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [downloading, setDownloading] = useState<string | null>(null);
+  const [view, setView] = useState<PeriodView>("month");
 
-  const load = useCallback(async () => {
-    const [accountsResult, transactionsResult, cashFlowResult, budgetsResult, netWorthResult] =
-      await Promise.all([
-        api.get<Account[]>("/accounts").catch(() => null),
-        api.get<TransactionList>(`/transactions?limit=${TRANSACTION_LIMIT}`).catch(() => null),
-        api.get<CashFlow>(`/cash-flow?month=${month}-01`).catch(() => null),
-        api.get<Budget[]>(`/budgets?month=${month}-01`).catch(() => null),
-        api.get<NetWorthSeries>(`/net-worth?months=${WINDOW_MONTHS}`).catch(() => null),
-      ]);
+  const seriesQuery = useQuery({
+    queryKey: ["analytics", "cash-flow", "dashboard", month],
+    queryFn: () =>
+      api.get<CashFlowSeries>(`/analytics/cash-flow?months=${WINDOW_MONTHS}&end_month=${month}-01`),
+  });
+  const cashFlowQuery = useQuery({
+    queryKey: ["cash-flow", month],
+    queryFn: () => api.get<CashFlow>(`/cash-flow?month=${month}-01`),
+  });
+  const transactionsQuery = useQuery({
+    queryKey: ["transactions", "recent"],
+    queryFn: () => api.get<TransactionList>("/transactions?limit=6"),
+  });
+  const accountsQuery = useQuery({
+    queryKey: ["accounts"],
+    queryFn: () => api.get<Account[]>("/accounts?include_inactive=false"),
+  });
+  const budgetsQuery = useQuery({
+    queryKey: ["budgets", month],
+    queryFn: () => api.get<Budget[]>(`/budgets?month=${month}-01`),
+  });
+  const netWorthQuery = useQuery({
+    queryKey: ["net-worth", 12],
+    queryFn: () => api.get<NetWorthSeries>("/net-worth?months=12"),
+  });
+  const insightsQuery = useQuery({
+    queryKey: ["insights", month],
+    queryFn: () => api.get<InsightsBundle>(`/insights?month=${month}-01`),
+  });
+  const goalsQuery = useQuery({
+    queryKey: ["goals"],
+    queryFn: () => api.get<Goal[]>("/goals"),
+  });
+  const allocationQuery = useQuery({
+    queryKey: ["analytics", "allocation", month],
+    queryFn: () => api.get<Allocation>(`/analytics/allocation?month=${month}-01`),
+  });
 
-    setAccounts(accountsResult ?? []);
-    setTransactions(transactionsResult);
-    setCashFlow(cashFlowResult);
-    setBudgets(budgetsResult ?? []);
-    setNetWorth(netWorthResult);
-    setError(cashFlowResult && budgetsResult ? null : "Some panels could not be refreshed.");
-    setLoading(false);
-  }, [month]);
+  const monthlyPoints = useMemo(
+    () => (seriesQuery.data?.points ?? []).slice(-12),
+    [seriesQuery.data],
+  );
+  const yearlyPoints = useMemo(
+    () => aggregateByYear(seriesQuery.data?.points ?? []),
+    [seriesQuery.data],
+  );
+  const chartPoints = view === "month" ? monthlyPoints : yearlyPoints;
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function download(path: string, filename: string) {
-    setDownloading(filename);
-    setError(null);
-    try {
-      await api.download(path, filename);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not download export");
-    } finally {
-      setDownloading(null);
+  const selectedYear = month.slice(0, 4);
+  const currentPoint =
+    view === "month"
+      ? monthlyPoints.find((point) => point.month.startsWith(month)) ?? null
+      : yearlyPoints.find((point) => point.month === selectedYear) ?? null;
+  const previousPoint = useMemo(() => {
+    if (view === "month") {
+      const index = monthlyPoints.findIndex((point) => point.month.startsWith(month));
+      return index > 0 ? monthlyPoints[index - 1] : null;
     }
-  }
+    return yearlyPoints.find((point) => point.month === String(Number(selectedYear) - 1)) ?? null;
+  }, [view, monthlyPoints, yearlyPoints, month, selectedYear]);
 
-  const latest = netWorth?.latest ?? null;
-  const snapshots = netWorth?.snapshots ?? [];
-  const recent = transactions?.items ?? [];
-  const monthLabel = formatMonth(`${month}-01`);
+  const latest = netWorthQuery.data?.latest ?? null;
+  const snapshots = netWorthQuery.data?.snapshots ?? [];
+  const previousSnapshot = snapshots.length > 1 ? snapshots[snapshots.length - 2] : null;
+  const netWorthChange = latest
+    ? percentChange(
+        Number(latest.net_worth),
+        previousSnapshot ? Number(previousSnapshot.net_worth) : null,
+      )
+    : null;
 
-  const expenseCategories = (cashFlow?.by_category ?? [])
-    .filter((category) => category.kind === "expense")
-    .sort((a, b) => Math.abs(Number(b.amount)) - Math.abs(Number(a.amount)));
-  const maxExpense = Math.max(1, ...expenseCategories.map((category) => Math.abs(Number(category.amount))));
+  const budgets = budgetsQuery.data ?? [];
+  const budgetLimit = budgets.reduce((sum, budget) => sum + Number(budget.limit_amount), 0);
+  const budgetSpent = budgets.reduce((sum, budget) => sum + Number(budget.spent_amount), 0);
+  const budgetPercent = budgetLimit > 0 ? Math.min(150, (budgetSpent / budgetLimit) * 100) : 0;
+  const overBudget = budgets.filter((budget) => budget.is_over_budget);
+  const topBudgets = [...budgets]
+    .sort((a, b) => b.percent_used - a.percent_used)
+    .slice(0, 4);
 
-  const snapshotValues = snapshots.map((snapshot) => Math.abs(Number(snapshot.net_worth)));
-  const maxSnapshot = Math.max(1, ...snapshotValues);
+  const goals = goalsQuery.data ?? [];
+  const goalTarget = goals.reduce((sum, goal) => sum + Number(goal.target_amount), 0);
+  const goalSaved = goals.reduce((sum, goal) => sum + Number(goal.current_amount), 0);
+  const goalPercent = goalTarget > 0 ? Math.min(100, (goalSaved / goalTarget) * 100) : 0;
 
-  const exports = [
-    {
-      label: "Transactions",
-      path: "/exports/transactions.csv",
-      filename: "finpath-transactions.csv",
-    },
-    {
-      label: "Net worth (12m)",
-      path: `/exports/net-worth.csv?months=${WINDOW_MONTHS}`,
-      filename: "finpath-net-worth.csv",
-    },
-    {
-      label: "Budgets (this month)",
-      path: `/exports/budgets.csv?month=${month}-01`,
-      filename: "finpath-budgets.csv",
-    },
-    {
-      label: "Accounts",
-      path: "/exports/accounts.csv",
-      filename: "finpath-accounts.csv",
-    },
-  ];
+  const expenseCategories = useMemo(
+    () =>
+      (cashFlowQuery.data?.by_category ?? [])
+        .filter((category) => category.kind === "expense")
+        .sort((a, b) => Math.abs(Number(b.amount)) - Math.abs(Number(a.amount)))
+        .slice(0, 8),
+    [cashFlowQuery.data],
+  );
+  const expenseTotal = expenseCategories.reduce(
+    (sum, category) => sum + Math.abs(Number(category.amount)),
+    0,
+  );
+
+  const recurring = (cashFlowQuery.data?.by_category ?? []).filter(
+    (category) => category.kind === "expense" && category.transaction_count > 1,
+  ).length;
+
+  const recent = transactionsQuery.data?.items ?? [];
+  const insights = insightsQuery.data?.insights ?? [];
+  const allocation = allocationQuery.data;
+
+  const loading = seriesQuery.isLoading && netWorthQuery.isLoading;
+  const failing = seriesQuery.isError && netWorthQuery.isError;
+  const periodLabel = view === "month" ? formatMonth(`${month}-01`) : selectedYear;
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Dashboard</p>
-          <h1>Your money at a glance</h1>
-          <p className="page-subtitle">
-            Net worth, spending, budgets and exports for {monthLabel}, all on one page.
-          </p>
-        </div>
-        <label className="field field-inline">
-          <span>Month</span>
-          <input
-            type="month"
-            value={month}
-            onChange={(event) => setMonth(event.target.value)}
-            required
-          />
-        </label>
-      </header>
+    <div className="ui-page">
+      <PageHeader
+        eyebrow="Overview"
+        title="Your money, clearly"
+        description={`Net worth, ${view === "month" ? "monthly" : "yearly"} cash flow, budgets and grounded insights for ${periodLabel}.`}
+        actions={
+          <>
+            <Tabs value={view} onValueChange={(value) => setView(value as PeriodView)}>
+              <TabsList aria-label="Reporting period">
+                <TabsTrigger value="month">Monthly</TabsTrigger>
+                <TabsTrigger value="year">Yearly</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <input
+              type="month"
+              className="ui-input ui-month-input"
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+              aria-label="Reporting month"
+            />
+            <Button asChild variant="outline">
+              <Link to="/imports">
+                <Upload size={15} aria-hidden="true" />
+                Import
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link to="/transactions?new=1">
+                <Plus size={15} aria-hidden="true" />
+                Add transaction
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
-      {error && <div className="alert alert-error">{error}</div>}
-
-      {loading ? (
-        <div className="centered">
-          <div className="spinner" />
-        </div>
+      {failing ? (
+        <ErrorState
+          message="Cash flow and net worth could not be loaded. Check the backend connection and try again."
+          onRetry={() => {
+            void seriesQuery.refetch();
+            void netWorthQuery.refetch();
+          }}
+        />
+      ) : loading ? (
+        <MetricSkeleton />
       ) : (
         <>
-          <section className="kpi-grid">
-            <article className="kpi-card">
-              <span className="kpi-label">Net worth</span>
-              {latest ? (
-                <Money value={latest.net_worth} className="kpi-value" />
-              ) : (
-                <strong className="kpi-value kpi-empty">—</strong>
-              )}
-              <small className="muted">
-                {latest ? formatMonth(latest.snapshot_month) : "Build one on the Net Worth page"}
-              </small>
-            </article>
-            <article className="kpi-card">
-              <span className="kpi-label">Total assets</span>
-              {latest ? (
-                <Money value={latest.total_assets} className="kpi-value" />
-              ) : (
-                <strong className="kpi-value kpi-empty">—</strong>
-              )}
-              <small className="muted">Cash, investments &amp; property</small>
-            </article>
-            <article className="kpi-card">
-              <span className="kpi-label">Total liabilities</span>
-              {latest ? (
-                <Money value={latest.total_liabilities} className="kpi-value" />
-              ) : (
-                <strong className="kpi-value kpi-empty">—</strong>
-              )}
-              <small className="muted">Card debt &amp; term loans</small>
-            </article>
-            <article className="kpi-card">
-              <span className="kpi-label">This month net</span>
-              {cashFlow ? (
-                <Money value={cashFlow.net} className="kpi-value" />
-              ) : (
-                <strong className="kpi-value kpi-empty">—</strong>
-              )}
-              <small className="muted">
-                {cashFlow ? (
-                  <>
-                    In <Money value={cashFlow.income} /> · Out <Money value={cashFlow.expenses} />
-                  </>
+          <section className="ui-metric-grid" aria-label="Key financial metrics">
+            <MetricCard
+              label="Total net worth"
+              icon={Landmark}
+              value={
+                latest ? (
+                  <span className={Number(latest.net_worth) < 0 ? "ui-currency-negative" : undefined}>
+                    {formatMoney(latest.net_worth)}
+                  </span>
                 ) : (
-                  `No activity in ${monthLabel}`
-                )}
-              </small>
-            </article>
+                  "—"
+                )
+              }
+              change={netWorthChange}
+              changeLabel={
+                netWorthChange !== null ? "vs previous snapshot" : latest ? "first snapshot" : undefined
+              }
+              hint={
+                latest
+                  ? `Snapshot for ${formatMonth(latest.snapshot_month)}`
+                  : "No snapshot recorded yet"
+              }
+              tooltip="Assets minus liabilities from your latest net-worth snapshot. Credit-card balances count once, as debt."
+            />
+            <MetricCard
+              label={view === "month" ? "Monthly income" : "Yearly income"}
+              icon={ArrowDownToLine}
+              value={currentPoint ? formatMoney(currentPoint.income) : "—"}
+              change={
+                currentPoint
+                  ? percentChange(
+                      Number(currentPoint.income),
+                      previousPoint ? Number(previousPoint.income) : null,
+                    )
+                  : null
+              }
+              changeLabel={previousPoint ? `vs ${view === "month" ? "last month" : "last year"}` : undefined}
+              hint={currentPoint ? "Transfers excluded" : "No income recorded"}
+              tooltip="Credits classified as income. Transfers between your own accounts are excluded."
+            />
+            <MetricCard
+              label={view === "month" ? "Monthly expenses" : "Yearly expenses"}
+              icon={ArrowUpRight}
+              value={currentPoint ? formatMoney(currentPoint.expenses) : "—"}
+              change={
+                currentPoint
+                  ? percentChange(
+                      Number(currentPoint.expenses),
+                      previousPoint ? Number(previousPoint.expenses) : null,
+                    )
+                  : null
+              }
+              changeLabel={previousPoint ? `vs ${view === "month" ? "last month" : "last year"}` : undefined}
+              invertChange
+              hint={currentPoint ? "Transfers excluded" : "No spending recorded"}
+              tooltip="Debits classified as expenses. A rise is treated as negative because it reduces what you keep."
+            />
+            <MetricCard
+              label="Savings rate"
+              icon={PiggyBank}
+              value={currentPoint ? formatPercent(currentPoint.savings_rate) : "—"}
+              change={
+                currentPoint && previousPoint
+                  ? Number((currentPoint.savings_rate - previousPoint.savings_rate).toFixed(2))
+                  : null
+              }
+              changeLabel={previousPoint ? "percentage points" : undefined}
+              hint={currentPoint ? `Net ${formatMoney(currentPoint.net)}` : "Not enough data"}
+              tooltip="Net cash flow divided by income, excluding transfers. Shown as a share of income, not a promise of returns."
+            />
           </section>
 
-          <div className="panel-grid">
-            <section className="panel">
-              <div className="panel-header">
-                <h2>Spending by category</h2>
-                <small className="muted">{monthLabel}</small>
-              </div>
-              {expenseCategories.length === 0 ? (
-                <div className="empty-state compact">
-                  <p>No spending recorded for this month yet.</p>
-                </div>
+          <div className="ui-dashboard-grid">
+            <ChartCard
+              className="ui-span-8"
+              title="Cash flow trend"
+              description={
+                view === "month"
+                  ? "Income, expenses and net cash flow across the last 12 months."
+                  : "Income, expenses and net cash flow by calendar year."
+              }
+              actions={<Badge variant="outline">{view === "month" ? "12 months" : "All years"}</Badge>}
+            >
+              {seriesQuery.isLoading ? (
+                <Skeleton className="ui-skeleton-chart" />
               ) : (
-                <div className="spend-list">
-                  {expenseCategories.slice(0, TOP_CATEGORIES).map((category) => {
-                    const amount = Math.abs(Number(category.amount));
-                    const width = Math.max(2, (amount / maxExpense) * 100);
-                    return (
-                      <div className="spend-row" key={category.category_id ?? category.category_name}>
-                        <div className="spend-head">
-                          <span>{category.category_name}</span>
-                          <Money value={category.amount} />
-                        </div>
-                        <div className="spend-bar">
-                          <div className="spend-bar-fill" style={{ width: `${width}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <CashFlowChart
+                  points={chartPoints}
+                  labelFormatter={view === "year" ? (value) => value : formatMonthShort}
+                />
               )}
-            </section>
+            </ChartCard>
 
-            <section className="panel">
-              <div className="panel-header">
-                <h2>Budgets</h2>
-                <small className="muted">{monthLabel}</small>
-              </div>
-              {budgets.length === 0 ? (
-                <div className="empty-state compact">
-                  <p>No budgets set for this month.</p>
-                </div>
-              ) : (
-                <div className="budget-list">
-                  {budgets.map((budget) => {
-                    const percent = Math.max(0, Math.min(100, budget.percent_used));
-                    return (
-                      <article key={budget.id} className="budget-row">
-                        <div className="budget-head">
-                          <div>
-                            <h3>{budget.category_name}</h3>
-                            <small className="muted">
-                              <Money value={budget.spent_amount} /> of{" "}
-                              <Money value={budget.limit_amount} />
-                            </small>
-                          </div>
-                          <span
-                            className={`badge ${
-                              budget.is_over_budget ? "badge-danger" : "badge-success"
-                            }`}
-                          >
-                            {budget.is_over_budget ? "Over budget" : `${percent.toFixed(0)}% used`}
-                          </span>
-                        </div>
-                        <div className="progress" role="progressbar" aria-valuenow={percent}>
-                          <div
-                            className={`progress-fill ${
-                              budget.is_over_budget ? "progress-over" : ""
-                            }`}
-                            style={{ width: `${percent}%` }}
-                          />
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          </div>
-
-          <div className="panel-grid">
-            <section className="panel">
-              <div className="panel-header">
-                <h2>Net worth trend</h2>
-                <small className="muted">
-                  {snapshots.length > 0 ? `Last ${snapshots.length} months` : "No data"}
-                </small>
-              </div>
-              {snapshots.length === 0 ? (
-                <div className="empty-state compact">
-                  <p>No snapshots yet — build one on the Net Worth page.</p>
-                </div>
+            <ChartCard
+              className="ui-span-4"
+              title="Spending by category"
+              description={`${periodLabel} · transfers excluded`}
+              actions={
+                <Button asChild variant="link" size="sm">
+                  <Link to="/reports">Details</Link>
+                </Button>
+              }
+            >
+              {cashFlowQuery.isLoading ? (
+                <Skeleton className="ui-skeleton-chart" />
+              ) : cashFlowQuery.isError ? (
+                <EmptyState
+                  title="Could not load categories"
+                  description="Transaction categories are unavailable right now."
+                />
               ) : (
                 <>
-                  <div className="dash-trend">
-                    {snapshots.map((snapshot) => {
-                      const value = Number(snapshot.net_worth);
-                      const height = Math.max(2, (Math.abs(value) / maxSnapshot) * 100);
-                      return (
-                        <div className="dash-trend-bar" key={snapshot.id}>
-                          <div className="dash-trend-bar-track">
-                            <div
-                              className={`dash-trend-fill ${
-                                value < 0 ? "dash-trend-negative" : ""
-                              } ${snapshot.is_estimated ? "dash-trend-estimated" : ""}`}
-                              style={{ height: `${height}%` }}
-                              title={`${formatMonth(snapshot.snapshot_month)}: ${value.toLocaleString(
-                                "en-IN",
-                              )}`}
-                            />
-                          </div>
-                          <small>{formatMonth(snapshot.snapshot_month).slice(0, 3)}</small>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="chart-legend">
-                    <span className="legend-item">
-                      <span className="legend-swatch legend-swatch-actual" /> Actual
-                    </span>
-                    <span className="legend-item">
-                      <span className="legend-swatch legend-swatch-estimated" /> Estimated
-                    </span>
-                  </div>
+                  <SpendingDonut categories={expenseCategories} total={expenseTotal} />
+                  <p className="ui-chart-footnote">
+                    {recurring > 0
+                      ? `${recurring} categories have repeat spending this month.`
+                      : "No repeat categories recorded this month."}
+                  </p>
                 </>
               )}
-            </section>
+            </ChartCard>
 
-            <section className="panel">
-              <div className="panel-header">
-                <h2>Recent transactions</h2>
-                <div className="page-actions">
-                  <small className="muted">{accounts.length} accounts</small>
-                  <Link to="/transactions" className="panel-link">
-                    View all
-                  </Link>
-                </div>
-              </div>
-              {recent.length === 0 ? (
-                <div className="empty-state compact">
-                  <p>No transactions yet. Import a statement to get started.</p>
-                </div>
+            <ChartCard
+              className="ui-span-8"
+              title="Net worth trend"
+              description="Forward-only snapshots. Hatched values were backfilled and are estimates."
+              actions={
+                <Button asChild variant="link" size="sm">
+                  <Link to="/net-worth">Manage snapshots</Link>
+                </Button>
+              }
+              footer={
+                latest ? (
+                  <div className="ui-chart-summary">
+                    <div>
+                      <span>Assets</span>
+                      <strong>{formatMoney(latest.total_assets)}</strong>
+                    </div>
+                    <div>
+                      <span>Liabilities</span>
+                      <strong>{formatMoney(latest.total_liabilities)}</strong>
+                    </div>
+                    <div>
+                      <span>Net worth</span>
+                      <strong>{formatMoney(latest.net_worth)}</strong>
+                    </div>
+                  </div>
+                ) : null
+              }
+            >
+              {netWorthQuery.isLoading ? (
+                <Skeleton className="ui-skeleton-chart" />
+              ) : netWorthQuery.isError ? (
+                <EmptyState
+                  title="Could not load snapshots"
+                  description="Net-worth history is unavailable right now."
+                />
               ) : (
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Description</th>
-                        <th>Category</th>
-                        <th className="align-right">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {recent.map((transaction) => (
-                        <tr key={transaction.id}>
-                          <td className="nowrap">{formatDate(transaction.transaction_date)}</td>
-                          <td className="description">{transaction.description_clean}</td>
-                          <td>{transaction.category_name ?? "Uncategorised"}</td>
-                          <td className="align-right nowrap">
-                            <span
-                              className={
-                                transaction.direction === "credit" ? "amount-credit" : "amount-debit"
-                              }
-                            >
-                              {transaction.direction === "credit" ? "+" : "−"}
-                              <Money value={transaction.amount} />
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <NetWorthAreaChart snapshots={snapshots} />
+              )}
+            </ChartCard>
+
+            <ChartCard
+              className="ui-span-4"
+              title="Budget utilisation"
+              description={periodLabel}
+              actions={
+                <Button asChild variant="link" size="sm">
+                  <Link to="/budgets">Edit</Link>
+                </Button>
+              }
+            >
+              {budgetsQuery.isLoading ? (
+                <Skeleton className="ui-skeleton-block" />
+              ) : budgets.length === 0 ? (
+                <EmptyState
+                  title="No budgets yet"
+                  description="Set monthly category limits to track utilisation."
+                  action={
+                    <Button asChild size="sm">
+                      <Link to="/budgets">Create a budget</Link>
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="ui-budget-summary">
+                  <div className="ui-budget-summary-top">
+                    <span>
+                      <strong>{formatMoney(budgetSpent)}</strong> of {formatMoney(budgetLimit)}
+                    </span>
+                    <Badge variant={overBudget.length > 0 ? "danger" : "success"}>
+                      {overBudget.length > 0
+                        ? `${overBudget.length} over budget`
+                        : `${budgetPercent.toFixed(0)}% used`}
+                    </Badge>
+                  </div>
+                  <Progress
+                    value={budgetPercent}
+                    tone={overBudget.length > 0 ? "danger" : "primary"}
+                  />
+                  <div className="ui-budget-list">
+                    {topBudgets.map((budget) => (
+                      <div className="ui-budget-row" key={budget.id}>
+                        <div className="ui-budget-row-head">
+                          <span>{budget.category_name}</span>
+                          <span>{formatPercent(budget.percent_used)}</span>
+                        </div>
+                        <Progress
+                          value={Math.min(100, budget.percent_used)}
+                          tone={budget.is_over_budget ? "danger" : "primary"}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
-            </section>
-          </div>
+            </ChartCard>
 
-          <section className="panel">
-            <div className="panel-header">
-              <h2>Exports</h2>
-              <small className="muted">Download CSV snapshots of your data</small>
-            </div>
-            <div className="export-actions">
-              {exports.map((item) => (
-                <button
-                  key={item.filename}
-                  type="button"
-                  className="button button-ghost"
-                  disabled={downloading !== null}
-                  onClick={() => void download(item.path, item.filename)}
-                >
-                  {downloading === item.filename ? "Preparing…" : item.label}
-                </button>
-              ))}
-            </div>
-          </section>
+            <Card className="ui-span-8">
+              <CardHeader>
+                <div>
+                  <CardTitle>Recent transactions</CardTitle>
+                  <p className="ui-card-description">
+                    {accountsQuery.data?.length ?? 0} active accounts · transfers are flagged, never
+                    counted
+                  </p>
+                </div>
+                <Button asChild variant="link" size="sm">
+                  <Link to="/transactions">View ledger</Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {transactionsQuery.isLoading ? (
+                  <Skeleton className="ui-skeleton-block" />
+                ) : recent.length === 0 ? (
+                  <EmptyState
+                    title="No transactions yet"
+                    description="Import a bank statement or add a transaction to get started."
+                    action={
+                      <Button asChild size="sm">
+                        <Link to="/imports">Import a statement</Link>
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div className="ui-list">
+                    {recent.map((transaction) => (
+                      <div className="ui-list-row" key={transaction.id}>
+                        <div className="ui-list-main">
+                          <strong>{transaction.description_clean}</strong>
+                          <small>
+                            {formatDate(transaction.transaction_date)} · {transaction.account_name}
+                            {transaction.is_transfer ? " · Transfer" : ""}
+                          </small>
+                        </div>
+                        <div className="ui-list-side">
+                          <span>{transaction.category_name ?? "Uncategorised"}</span>
+                          <span
+                            className={
+                              transaction.direction === "credit" ? "amount-credit" : "amount-debit"
+                            }
+                          >
+                            {transaction.direction === "credit" ? "+" : "−"}
+                            {formatMoney(transaction.amount)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="ui-span-4">
+              <CardHeader>
+                <div>
+                  <CardTitle>Financial goals</CardTitle>
+                  <p className="ui-card-description">
+                    {goals.length > 0
+                      ? `${goals.length} goal${goals.length === 1 ? "" : "s"} tracked`
+                      : "Deterministic monthly projections"}
+                  </p>
+                </div>
+                <Button asChild variant="link" size="sm">
+                  <Link to="/goals">Open</Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {goalsQuery.isLoading ? (
+                  <Skeleton className="ui-skeleton-block" />
+                ) : goals.length === 0 ? (
+                  <EmptyState
+                    title="No goals yet"
+                    description="Create a savings target to see a projected completion date."
+                    action={
+                      <Button asChild size="sm">
+                        <Link to="/goals">
+                          <Target size={14} aria-hidden="true" /> Create a goal
+                        </Link>
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div className="ui-goals-summary">
+                    <div className="ui-goals-summary-top">
+                      <span>
+                        <strong>{formatMoney(goalSaved)}</strong> saved of{" "}
+                        {formatMoney(goalTarget)}
+                      </span>
+                      <Badge variant="primary">{goalPercent.toFixed(0)}%</Badge>
+                    </div>
+                    <Progress value={goalPercent} />
+                    <div className="ui-goal-list">
+                      {goals.slice(0, 3).map((goal) => (
+                        <div className="ui-goal-row" key={goal.id}>
+                          <div className="ui-goal-row-head">
+                            <span>{goal.name}</span>
+                            <span>{formatPercent(goal.progress_percent)}</span>
+                          </div>
+                          <Progress
+                            value={Math.min(100, goal.progress_percent)}
+                            tone={goal.is_complete ? "success" : "primary"}
+                          />
+                          <small>
+                            {goal.is_complete
+                              ? "Complete"
+                              : goal.projected_completion_date
+                                ? `Projected ${formatMonth(goal.projected_completion_date)}`
+                                : "Add a monthly contribution for a projection"}
+                          </small>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="ui-span-8">
+              <CardHeader>
+                <div>
+                  <CardTitle>What stands out</CardTitle>
+                  <p className="ui-card-description">
+                    Rule-based observations computed from your own records. No language model is
+                    called.
+                  </p>
+                </div>
+                <Button asChild variant="link" size="sm">
+                  <Link to="/insights">All insights</Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {insightsQuery.isLoading ? (
+                  <Skeleton className="ui-skeleton-block" />
+                ) : insights.length === 0 ? (
+                  <EmptyState
+                    icon={<Sparkles size={22} />}
+                    title="No observations yet"
+                    description="Import transactions and set budgets to generate evidence-backed insights."
+                  />
+                ) : (
+                  <div className="ui-insight-list">
+                    {insights.slice(0, 3).map((insight) => (
+                      <article className="ui-insight" key={insight.key}>
+                        <div className="ui-insight-head">
+                          <Badge variant={severityVariant(insight.severity)}>
+                            {insight.category.replace(/_/g, " ")}
+                          </Badge>
+                          <strong>{insight.title}</strong>
+                        </div>
+                        <p>{insight.message}</p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="ui-span-4">
+              <CardHeader>
+                <div>
+                  <CardTitle>Investments &amp; assets</CardTitle>
+                  <p className="ui-card-description">Composition at {periodLabel}</p>
+                </div>
+                <Button asChild variant="link" size="sm">
+                  <Link to="/investments">Open</Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {allocationQuery.isLoading ? (
+                  <Skeleton className="ui-skeleton-block" />
+                ) : allocationQuery.isError || !allocation ? (
+                  <EmptyState
+                    title="Allocation unavailable"
+                    description="The allocation report could not be loaded."
+                  />
+                ) : (
+                  <>
+                    <AllocationDonut
+                      slices={allocation.asset_allocation}
+                      ariaLabel="Asset allocation donut chart"
+                    />
+                    <p className="ui-chart-footnote">{allocation.investments_note}</p>
+                    <Button asChild variant="outline" size="sm" className="ui-full-button">
+                      <Link to="/reports">View allocation report</Link>
+                    </Button>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </>
       )}
     </div>

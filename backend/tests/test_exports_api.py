@@ -108,7 +108,10 @@ async def test_net_worth_export_csv(client: AsyncClient) -> None:
     rows = _rows(response.text)
     assert rows[0][0] == "snapshot_month"
     assert len(rows) == 2
-    assert rows[1][0] == "2026-11-01"
+    # The builder always writes the current month, so derive it rather than
+    # hard-coding a date that would break the suite as the calendar advances.
+    expected_month = date.today().replace(day=1).isoformat()
+    assert rows[1][0] == expected_month
     assert rows[1][8] == "100000.0000"
     assert rows[1][9] == "no"
 

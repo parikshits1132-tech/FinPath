@@ -9,6 +9,7 @@ from typing import Any, cast
 from uuid import UUID
 
 from finpath_core.cashflow import month_bounds
+from finpath_core.fingerprint import clean_description
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,11 +20,13 @@ from app.schemas.transactions import (
     CashFlowRead,
     CategorisationSource,
     Direction,
+    TransactionCreate,
     TransactionList,
     TransactionRead,
     TransactionUpdate,
 )
 from app.services.categorisation import UnknownCategoryError, get_category
+from app.services.imports import InactiveAccountError, next_free_fingerprint
 
 
 def _to_read(
@@ -50,6 +53,7 @@ def _to_read(
             CategorisationSource, transaction.categorisation_source
         ),
         is_transfer=transaction.is_transfer,
+        transfer_group_id=transaction.transfer_group_id,
         import_batch_id=transaction.import_batch_id,
         created_at=transaction.created_at,
     )
@@ -306,6 +310,102 @@ async def update_transaction(
     await session.flush()
     await session.refresh(transaction)
     return await get_transaction(session, user_id, transaction_id)
+
+
+async def create_transaction(
+    session: AsyncSession, user_id: UUID, payload: TransactionCreate
+) -> TransactionRead:
+    """Record a transaction entered manually, allocating a unique fingerprint.
+
+    Manual rows carry no ``import_batch_id`` and never collide with imported rows
+    because the fingerprint uses the same deterministic occurrence-index scheme.
+    """
+    account = (
+        await session.execute(
+            select(FinancialAccount).where(
+                FinancialAccount.id == payload.account_id,
+                FinancialAccount.user_id == user_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if account is None:
+        raise LookupError("Account not found")
+    if not account.is_active:
+        raise InactiveAccountError(account.name)
+
+    category = None
+    if payload.category_id is not None:
+        category = await get_category(session, user_id, payload.category_id)
+        if category is None:
+            raise UnknownCategoryError(str(payload.category_id))
+
+    description_raw = payload.description.strip()
+    description_clean = clean_description(description_raw)
+    reference_number = (payload.reference_number or "").strip() or None
+    _, fingerprint = await next_free_fingerprint(
+        session,
+        user_id=user_id,
+        account_id=account.id,
+        transaction_date=payload.transaction_date,
+        amount=payload.amount,
+        direction=payload.direction,
+        description_clean=description_clean,
+        reference_number=reference_number,
+    )
+    transaction = FinancialTransaction(
+        user_id=user_id,
+        account_id=account.id,
+        import_batch_id=None,
+        transaction_date=payload.transaction_date,
+        direction=payload.direction,
+        amount=payload.amount,
+        description_raw=description_raw,
+        description_clean=description_clean,
+        reference_number=reference_number,
+        category_id=category.id if category is not None else None,
+        categorisation_source="manual" if category is not None else "uncategorised",
+        is_transfer=category is not None and category.kind == "transfer",
+        fingerprint=fingerprint,
+    )
+    session.add(transaction)
+    await session.flush()
+    created = await get_transaction(session, user_id, transaction.id)
+    assert created is not None  # just inserted under this user's scope
+    return created
+
+
+async def delete_transaction(
+    session: AsyncSession, user_id: UUID, transaction_id: UUID
+) -> bool:
+    """Delete a ledger row, unlinking any paired transfer counterpart first."""
+    transaction = (
+        await session.execute(
+            select(FinancialTransaction).where(
+                FinancialTransaction.id == transaction_id,
+                FinancialTransaction.user_id == user_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if transaction is None:
+        return False
+
+    group_id = transaction.transfer_group_id
+    if group_id is not None:
+        siblings = (
+            await session.execute(
+                select(FinancialTransaction).where(
+                    FinancialTransaction.user_id == user_id,
+                    FinancialTransaction.transfer_group_id == group_id,
+                    FinancialTransaction.id != transaction.id,
+                )
+            )
+        ).scalars().all()
+        for sibling in siblings:
+            sibling.transfer_group_id = None
+
+    await session.delete(transaction)
+    await session.flush()
+    return True
 
 
 async def cash_flow(
