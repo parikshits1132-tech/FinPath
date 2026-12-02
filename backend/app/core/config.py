@@ -38,6 +38,18 @@ class Settings(BaseSettings):
 
     max_import_file_bytes: int = 10 * 1024 * 1024
 
+    # Market data provider API keys (environment variables only — never in DB)
+    alpha_vantage_api_key: str = ""
+    coingecko_api_key: str | None = None
+    exchange_rate_api_key: str | None = None
+
+    # Market data refresh and retry settings
+    market_data_refresh_interval_minutes: int = 60
+    market_data_retry_max_attempts: int = 3
+    market_data_retry_base_delay_seconds: float = 1.0
+    market_data_request_timeout_seconds: float = 10.0
+    market_data_stale_threshold_minutes: int = 240
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -18,6 +18,7 @@ from app.api.v1.goals import router as goals_router
 from app.api.v1.health import router as health_router
 from app.api.v1.imports import router as imports_router
 from app.api.v1.insights import router as insights_router
+from app.api.v1.market_data import router as market_data_router
 from app.api.v1.networth import router as networth_router
 from app.api.v1.portfolio import assets_router, liabilities_router
 from app.api.v1.transactions import cashflow_router, transactions_router
@@ -94,6 +95,7 @@ def create_app() -> FastAPI:
     app.include_router(insights_router, prefix="/api/v1")
     app.include_router(analytics_router, prefix="/api/v1")
     app.include_router(networth_router, prefix="/api/v1")
+    app.include_router(market_data_router, prefix="/api/v1")
     app.include_router(exports_router, prefix="/api/v1")
     return app
 

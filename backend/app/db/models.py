@@ -365,7 +365,11 @@ class Budget(Base):
 
 
 class Asset(Base):
-    """Non-market assets (excludes equity, mutual_fund, crypto in MVP)."""
+    """Non-market assets (excludes equity, mutual_fund, crypto in MVP).
+
+    Optional asset_symbol / asset_type / isin fields allow linking an asset
+    to live market data without changing the core MVP asset_class contract.
+    """
 
     __tablename__ = "assets"
 
@@ -381,6 +385,9 @@ class Asset(Base):
     currency: Mapped[str] = mapped_column(String(3), nullable=False, server_default="INR")
     valuation_date: Mapped[date] = mapped_column(Date, nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    asset_symbol: Mapped[str | None] = mapped_column(Text, nullable=True)
+    asset_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    isin: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -396,6 +403,7 @@ class Asset(Base):
         CheckConstraint("current_value >= 0", name="ck_assets_value_nonneg"),
         CheckConstraint("currency = 'INR'", name="ck_assets_currency_inr"),
         Index("ix_assets_user_class", "user_id", "asset_class"),
+        Index("ix_assets_user_symbol", "user_id", "asset_symbol"),
     )
 
 
@@ -526,4 +534,206 @@ class NetWorthSnapshot(Base):
         ),
         CheckConstraint("currency = 'INR'", name="ck_net_worth_snapshots_currency_inr"),
         UniqueConstraint("user_id", "snapshot_month", name="uq_net_worth_user_month"),
+    )
+
+
+class MarketPrice(Base):
+    """Latest market price for an asset symbol from a specific provider."""
+
+    __tablename__ = "market_prices"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    asset_symbol: Mapped[str] = mapped_column(Text, nullable=False)
+    asset_type: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    provider_asset_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    price: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    quote_currency: Mapped[str] = mapped_column(String(3), nullable=False, server_default="INR")
+    market_timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    retrieved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    data_status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'live'")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("price > 0", name="ck_market_prices_price_pos"),
+        CheckConstraint(
+            "data_status IN ('live','stale','unavailable','error')",
+            name="ck_market_prices_data_status",
+        ),
+        UniqueConstraint(
+            "asset_symbol", "asset_type", "provider", name="uq_market_prices_symbol_type_provider"
+        ),
+        Index("ix_market_prices_symbol_type", "asset_symbol", "asset_type"),
+        Index("ix_market_prices_retrieved_at", "retrieved_at"),
+    )
+
+
+class HistoricalMarketPrice(Base):
+    """Historical market price observation for an asset symbol."""
+
+    __tablename__ = "historical_market_prices"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    asset_symbol: Mapped[str] = mapped_column(Text, nullable=False)
+    asset_type: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    price: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    quote_currency: Mapped[str] = mapped_column(String(3), nullable=False, server_default="INR")
+    observation_timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    data_frequency: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'daily'")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("price > 0", name="ck_historical_market_prices_price_pos"),
+        Index(
+            "ix_historical_market_prices_symbol_type_ts",
+            "asset_symbol",
+            "asset_type",
+            "observation_timestamp",
+        ),
+    )
+
+
+class ExchangeRate(Base):
+    """Currency conversion rate from a provider at a specific timestamp."""
+
+    __tablename__ = "exchange_rates"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    base_currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    quote_currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    exchange_rate: Mapped[Decimal] = mapped_column(
+        Numeric(18, 6), nullable=False
+    )
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    rate_timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    retrieved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("exchange_rate > 0", name="ck_exchange_rates_rate_pos"),
+        CheckConstraint(
+            "base_currency != quote_currency",
+            name="ck_exchange_rates_base_not_quote",
+        ),
+        UniqueConstraint(
+            "base_currency",
+            "quote_currency",
+            "rate_timestamp",
+            name="uq_exchange_rates_base_quote_ts",
+        ),
+        Index(
+            "ix_exchange_rates_base_quote_ts",
+            "base_currency",
+            "quote_currency",
+            "rate_timestamp",
+        ),
+    )
+
+
+class AssetProviderMapping(Base):
+    """Maps a user's investment asset to a provider-specific identifier."""
+
+    __tablename__ = "asset_provider_mappings"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    internal_asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("assets.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    asset_symbol: Mapped[str] = mapped_column(Text, nullable=False)
+    asset_type: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    provider_asset_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    provider_symbol: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mapping_status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'active'")
+    )
+    last_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "mapping_status IN ('active','inactive','unverified','error')",
+            name="ck_asset_provider_mappings_status",
+        ),
+        UniqueConstraint(
+            "user_id",
+            "asset_symbol",
+            "asset_type",
+            "provider",
+            name="uq_asset_provider_mappings_user_symbol_type_provider",
+        ),
+        Index("ix_asset_provider_mappings_user_symbol", "user_id", "asset_symbol", "asset_type"),
+        Index("ix_asset_provider_mappings_provider_id", "provider", "provider_asset_id"),
+    )
+
+
+class ProviderConfig(Base):
+    """Provider enablement and rate-limit metadata.
+
+    API keys are never stored here — they live in environment variables only.
+    """
+
+    __tablename__ = "provider_config"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    provider_name: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    rate_limit_per_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rate_limit_per_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_successful_fetch: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_failed_fetch: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    failure_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
