@@ -8,9 +8,10 @@ import {
   YAxis,
 } from "recharts";
 
-import { formatMoney, formatMoneyCompact, formatMonthShort } from "../../lib/format";
+import { formatMoneyCompact, formatMonthShort } from "../../lib/format";
 import type { NetWorthSnapshot } from "../../types";
 import { EmptyState } from "../ui/states";
+import { ChartTooltip } from "./chart-tooltip";
 import { AXIS_STROKE, CHART_COLORS, GRID_STROKE } from "./theme";
 
 export function NetWorthAreaChart({ snapshots }: { snapshots: NetWorthSnapshot[] }) {
@@ -34,11 +35,11 @@ export function NetWorthAreaChart({ snapshots }: { snapshots: NetWorthSnapshot[]
   return (
     <div className="ui-chart" role="img" aria-label="Net worth trend over time">
       <ResponsiveContainer width="100%" height={280}>
-        <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <AreaChart data={data} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id="netWorthFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={CHART_COLORS.income} stopOpacity={0.28} />
-              <stop offset="100%" stopColor={CHART_COLORS.income} stopOpacity={0.02} />
+              <stop offset="0%" stopColor={CHART_COLORS.accent} stopOpacity={0.3} />
+              <stop offset="100%" stopColor={CHART_COLORS.primary} stopOpacity={0.02} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} vertical={false} />
@@ -55,25 +56,48 @@ export function NetWorthAreaChart({ snapshots }: { snapshots: NetWorthSnapshot[]
             tick={{ fill: AXIS_STROKE, fontSize: 12 }}
             axisLine={false}
             tickLine={false}
-            width={70}
+            width={72}
           />
           <Tooltip
-            formatter={(value, name) => [formatMoney(Number(value)), String(name)]}
-            labelFormatter={(label) => formatMonthShort(String(label))}
-            contentStyle={{ borderRadius: 12, border: "1px solid #e6ebe7" }}
+            content={<ChartTooltip labelFormatter={formatMonthShort} showBasis />}
           />
           <Area
             type="monotone"
             dataKey="net_worth"
             name="Net worth"
-            stroke={CHART_COLORS.income}
+            stroke={CHART_COLORS.primary}
             strokeWidth={2.5}
             fill="url(#netWorthFill)"
+            animationDuration={460}
+            dot={(props) => {
+              const { cx, cy, payload, index } = props as {
+                cx?: number;
+                cy?: number;
+                payload?: { is_estimated?: boolean };
+                index?: number;
+              };
+              if (cx === undefined || cy === undefined || !payload?.is_estimated) {
+                return <g key={`dot-${index ?? 0}`} />;
+              }
+              return (
+                <circle
+                  key={`est-${index ?? 0}`}
+                  cx={cx}
+                  cy={cy}
+                  r={3.5}
+                  fill="#ffffff"
+                  stroke={CHART_COLORS.warning}
+                  strokeWidth={2}
+                />
+              );
+            }}
+            activeDot={{ r: 5, fill: CHART_COLORS.accent, stroke: "#ffffff", strokeWidth: 2 }}
           />
         </AreaChart>
       </ResponsiveContainer>
       <p className="visually-hidden">
-        Area chart of net worth by month. Point values are available in the tooltip.
+        Area chart of net worth by month. Estimated backfilled points are marked in the tooltip and
+        with amber ring markers.
       </p>
     </div>
   );

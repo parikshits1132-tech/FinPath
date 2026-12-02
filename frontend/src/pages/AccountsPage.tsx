@@ -72,6 +72,10 @@ export default function AccountsPage() {
   const queryClient = useQueryClient();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
+  const [forceDeletePrompt, setForceDeletePrompt] = useState<{
+    account: Account;
+    message: string;
+  } | null>(null);
 
   const accountsQuery = useQuery({
     queryKey: ["accounts", "all"],
@@ -176,16 +180,7 @@ export default function AccountsPage() {
       await deleteMutation.mutateAsync({ id: account.id, force: false });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        const confirmed = window.confirm(
-          `${error.message}\n\nDelete the account and every transaction in it? This cannot be undone.`,
-        );
-        if (confirmed) {
-          try {
-            await deleteMutation.mutateAsync({ id: account.id, force: true });
-          } catch {
-            // onError already reported the failure.
-          }
-        }
+        setForceDeletePrompt({ account, message: error.message });
         return;
       }
       // onError already reported the failure.
@@ -416,6 +411,47 @@ export default function AccountsPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(forceDeletePrompt)}
+        onOpenChange={(open) => {
+          if (!open) setForceDeletePrompt(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete account and transactions?</DialogTitle>
+            <DialogDescription>
+              {forceDeletePrompt?.message} Deleting{" "}
+              <strong>{forceDeletePrompt?.account.name}</strong> permanently removes every
+              transaction recorded in it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setForceDeletePrompt(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={deleteMutation.isPending}
+              onClick={async () => {
+                if (!forceDeletePrompt) return;
+                try {
+                  await deleteMutation.mutateAsync({
+                    id: forceDeletePrompt.account.id,
+                    force: true,
+                  });
+                  setForceDeletePrompt(null);
+                } catch {
+                  // onError already reported the failure.
+                }
+              }}
+            >
+              {deleteMutation.isPending ? "Deleting…" : "Delete permanently"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

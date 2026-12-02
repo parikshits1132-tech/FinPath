@@ -245,7 +245,7 @@ export default function BudgetsPage() {
                     <CardContent>
                       <Progress
                         value={Math.min(100, percent)}
-                        tone={budget.is_over_budget ? "danger" : near ? "primary" : "success"}
+                        tone={budget.is_over_budget ? "danger" : near ? "warning" : "success"}
                       />
                       <dl className="ui-detail-list ui-budget-detail">
                         <div>

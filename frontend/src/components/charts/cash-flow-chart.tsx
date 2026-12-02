@@ -9,9 +9,10 @@ import {
   YAxis,
 } from "recharts";
 
-import { formatMoney, formatMoneyCompact, formatMonthShort } from "../../lib/format";
+import { formatMoneyCompact, formatMonthShort } from "../../lib/format";
 import type { CashFlowPoint } from "../../types";
 import { EmptyState } from "../ui/states";
+import { ChartTooltip } from "./chart-tooltip";
 import { AXIS_STROKE, CHART_COLORS, GRID_STROKE } from "./theme";
 
 export function CashFlowChart({
@@ -41,7 +42,7 @@ export function CashFlowChart({
       aria-label="Monthly income, expenses, and net cash flow chart"
     >
       <ResponsiveContainer width="100%" height={280}>
-        <ComposedChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <ComposedChart data={points} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} vertical={false} />
           <XAxis
             dataKey="month"
@@ -56,12 +57,11 @@ export function CashFlowChart({
             tick={{ fill: AXIS_STROKE, fontSize: 12 }}
             axisLine={false}
             tickLine={false}
-            width={70}
+            width={72}
           />
           <Tooltip
-            formatter={(value, name) => [formatMoney(Number(value)), String(name)]}
-            labelFormatter={(label) => labelFormatter(String(label))}
-            contentStyle={{ borderRadius: 12, border: "1px solid #e6ebe7" }}
+            cursor={{ fill: "rgba(77, 141, 247, 0.08)" }}
+            content={<ChartTooltip labelFormatter={labelFormatter} />}
           />
           <Bar
             dataKey="income"
@@ -69,6 +69,7 @@ export function CashFlowChart({
             fill={CHART_COLORS.income}
             radius={[6, 6, 0, 0]}
             maxBarSize={26}
+            animationDuration={420}
           />
           <Bar
             dataKey="expenses"
@@ -76,14 +77,17 @@ export function CashFlowChart({
             fill={CHART_COLORS.expense}
             radius={[6, 6, 0, 0]}
             maxBarSize={26}
+            animationDuration={420}
           />
           <Line
             type="monotone"
             dataKey="net"
             name="Net"
-            stroke={CHART_COLORS.net}
-            strokeWidth={2}
-            dot={false}
+            stroke={CHART_COLORS.primary}
+            strokeWidth={2.5}
+            dot={{ r: 2.5, fill: CHART_COLORS.primary, strokeWidth: 0 }}
+            activeDot={{ r: 5, fill: CHART_COLORS.accent, stroke: "#fff", strokeWidth: 2 }}
+            animationDuration={500}
           />
         </ComposedChart>
       </ResponsiveContainer>

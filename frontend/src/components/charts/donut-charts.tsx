@@ -3,6 +3,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { formatMoney } from "../../lib/format";
 import type { AllocationSlice, CashFlowCategory } from "../../types";
 import { EmptyState } from "../ui/states";
+import { ChartTooltip } from "./chart-tooltip";
 import { CATEGORY_COLORS } from "./theme";
 
 interface Slice {
@@ -24,22 +25,23 @@ function Donut({
   }
   return (
     <div className="ui-donut" role="img" aria-label={ariaLabel}>
-      <ResponsiveContainer width="100%" height={260}>
+      <ResponsiveContainer width="100%" height={240}>
         <PieChart>
           <Pie
             data={data}
             dataKey="value"
             nameKey="name"
-            innerRadius={72}
-            outerRadius={104}
+            innerRadius={68}
+            outerRadius={98}
             paddingAngle={2}
             strokeWidth={0}
+            animationDuration={420}
           >
             {data.map((entry, index) => (
               <Cell key={entry.name} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
             ))}
           </Pie>
-          <Tooltip formatter={(value) => formatMoney(Number(value))} />
+          <Tooltip content={<ChartTooltip />} />
         </PieChart>
       </ResponsiveContainer>
       <ul className="ui-chart-legend">
@@ -69,9 +71,7 @@ export function SpendingDonut({
     .filter((category) => category.kind === "expense" && Math.abs(Number(category.amount)) > 0)
     .map((category) => ({ name: category.category_name, value: Math.abs(Number(category.amount)) }));
 
-  return (
-    <Donut data={data} total={total} ariaLabel="Spending by category donut chart" />
-  );
+  return <Donut data={data} total={total} ariaLabel="Spending by category donut chart" />;
 }
 
 export function AllocationDonut({

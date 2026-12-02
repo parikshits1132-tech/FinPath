@@ -12,6 +12,7 @@ const badgeVariants = cva("ui-badge", {
       warning: "ui-badge-warning",
       danger: "ui-badge-danger",
       info: "ui-badge-info",
+      ai: "ui-badge-ai",
       outline: "ui-badge-outline",
     },
   },

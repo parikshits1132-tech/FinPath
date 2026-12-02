@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   FinPath Arctic Blue Design Tokens
+   Official Identity: Deep Navy #101B35, Primary Blue #254B91,
+   Accent Blue #4D8DF7, Soft Blue #DCEAFF, Background #F5F8FF, Surface #FFFFFF
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Brand & surface tokens */
+  --navy: #101b35;
+  --navy-soft: #17274a;
+  --primary: #254b91;
+  --primary-dark: #1b3870;
+  --primary-soft: #dceaff;
+  --primary-contrast: #ffffff;
+  --accent: #4d8df7;
+  --accent-soft: #eaf2ff;
+
+  --bg: #f5f8ff;
+  --bg-elevated: #ecf2fe;
+  --surface: #ffffff;
+  --surface-muted: #f8faff;
+  --surface-strong: #edf3fd;
+
+  /* Borders & ink */
+  --border: #dce4f2;
+  --border-strong: #c5d3ea;
+  --text: #101b35;
+  --muted: #5b6b88;
+  --muted-strong: #3c4c6b;
+
+  /* Financial semantics (always paired with icons/labels, never color alone) */
+  --success: #059669;
+  --success-soft: #e6f7f0;
+  --danger: #dc2626;
+  --danger-soft: #fdecec;
+  --warning: #d97706;
+  --warning-soft: #fef3dc;
+  --info: #2563eb;
+  --info-soft: #e8f0fe;
+  --ai: #6366f1;
+  --ai-soft: #eef0ff;
+  --ai-border: #c7d2fe;
+
+  --credit: #059669;
+  --debit: #dc2626;
+
+  /* Liquid Glass material tokens (selective floating layers only) */
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-tinted: rgba(245, 248, 255, 0.84);
+  --glass-bg-fallback: rgba(255, 255, 255, 0.97);
+  --glass-border: rgba(255, 255, 255, 0.68);
+  --glass-border-outer: rgba(37, 75, 145, 0.14);
+  --glass-blur: blur(18px) saturate(145%);
+  --glass-shadow:
+    0 12px 34px rgba(16, 27, 53, 0.11),
+    0 2px 6px rgba(16, 27, 53, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(16, 27, 53, 0.05);
+  --shadow: 0 1px 2px rgba(16, 27, 53, 0.04), 0 10px 28px rgba(16, 27, 53, 0.06);
+  --shadow-hover: 0 4px 12px rgba(16, 27, 53, 0.06), 0 16px 36px rgba(37, 75, 145, 0.1);
+  --shadow-lg: 0 24px 56px rgba(16, 27, 53, 0.2);
+
+  /* Radii & layout */
+  --radius-sm: 9px;
+  --radius: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --sidebar-width: 268px;
+  --sidebar-collapsed: 84px;
+  --header-height: 70px;
+
+  /* Typography */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  /* Motion timing */
+  --dur-fast: 140ms;
+  --dur-standard: 220ms;
+  --dur-panel: 280ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Focus ring */
+  --focus-ring: 0 0 0 3px rgba(77, 141, 247, 0.32);
+}
+
+/* Liquid Glass primitive (only for floating menus, popovers, overlays & toolbars) */
+.glass-surface {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-surface {
+    background: var(--glass-bg-fallback);
+    border-color: var(--border);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

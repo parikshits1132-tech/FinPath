@@ -15,7 +15,7 @@ export const DropdownMenuContent = forwardRef<
       <DropdownPrimitive.Content
         ref={ref}
         sideOffset={sideOffset}
-        className={cn("ui-dropdown-content", className)}
+        className={cn("glass-surface ui-dropdown-content", className)}
         {...props}
       />
     </DropdownPrimitive.Portal>

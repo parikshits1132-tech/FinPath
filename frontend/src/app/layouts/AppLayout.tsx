@@ -1,26 +1,31 @@
+import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Bell,
-  ChevronLeft,
-  ChevronRight,
+  Command,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Settings,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
+import { api } from "../../api";
 import { useAuth } from "../../auth";
-import { cn } from "../../lib/cn";
-import { NAV_SECTIONS, titleForPath } from "../navigation";
-import { Button } from "../../components/ui/button";
+import { GlassCommandPalette } from "../../components/glass/command-palette";
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "../../components/ui/dialog";
+  GlassPopover,
+  GlassPopoverContent,
+  GlassPopoverTrigger,
+} from "../../components/glass/glass-surface";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +35,12 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Input } from "../../components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip";
+import { cn } from "../../lib/cn";
+import { currentMonth } from "../../lib/format";
+import { MOTION_TRANSITION, pageVariants } from "../../lib/motion";
+import type { InsightsBundle } from "../../types";
+import { NAV_SECTIONS, titleForPath } from "../navigation";
 
 const COLLAPSE_KEY = "finpath.sidebar.collapsed";
 
@@ -51,7 +62,18 @@ function usePersistentCollapse() {
   return [collapsed, setCollapsed] as const;
 }
 
-function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+function NavList({
+  collapsed = false,
+  onNavigate,
+  layoutIdPrefix = "sidebar",
+}: {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+  layoutIdPrefix?: string;
+}) {
+  const location = useLocation();
+  const reducedMotion = useReducedMotion();
+
   return (
     <nav className="ui-nav" aria-label="Primary">
       {NAV_SECTIONS.map((section) => (
@@ -59,16 +81,28 @@ function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean; onNav
           {!collapsed && <p className="ui-nav-section-title">{section.title}</p>}
           {section.items.map((item) => {
             const Icon = item.icon;
-            return (
+            const active =
+              location.pathname === item.to ||
+              (item.to === "/dashboard" && location.pathname === "/");
+            const link = (
               <NavLink
                 key={item.to}
                 to={item.to}
                 onClick={onNavigate}
-                title={collapsed ? item.label : undefined}
-                className={({ isActive }) =>
-                  cn("ui-nav-link", isActive && "ui-nav-link-active", collapsed && "ui-nav-link-collapsed")
-                }
+                className={cn(
+                  "ui-nav-link",
+                  active && "ui-nav-link-active",
+                  collapsed && "ui-nav-link-collapsed",
+                )}
               >
+                {active && (
+                  <motion.span
+                    layoutId={`${layoutIdPrefix}-active-pill`}
+                    className="ui-nav-pill"
+                    transition={reducedMotion ? { duration: 0 } : MOTION_TRANSITION.standard}
+                    aria-hidden="true"
+                  />
+                )}
                 <Icon size={17} aria-hidden="true" />
                 {!collapsed && (
                   <span className="ui-nav-text">
@@ -77,6 +111,16 @@ function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean; onNav
                   </span>
                 )}
               </NavLink>
+            );
+
+            if (!collapsed) return link;
+            return (
+              <Tooltip key={item.to}>
+                <TooltipTrigger asChild>{link}</TooltipTrigger>
+                <TooltipContent side="right">
+                  <strong>{item.label}</strong> · {item.hint}
+                </TooltipContent>
+              </Tooltip>
             );
           })}
         </div>
@@ -91,7 +135,7 @@ function Brand() {
       <span className="ui-brand-mark">₹</span>
       <span className="ui-brand-text">
         <strong>FinPath</strong>
-        <small>Money, clearly</small>
+        <small>Financial intelligence</small>
       </span>
     </Link>
   );
@@ -104,14 +148,35 @@ export default function AppLayout() {
   const reducedMotion = useReducedMotion();
   const [collapsed, setCollapsed] = usePersistentCollapse();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const month = currentMonth();
   const title = titleForPath(location.pathname);
+
+  const insightsQuery = useQuery({
+    queryKey: ["insights", month],
+    queryFn: () => api.get<InsightsBundle>(`/insights?month=${month}-01`),
+  });
+  const insights = insightsQuery.data?.insights ?? [];
+  const warningCount = insights.filter((item) => item.severity === "warning").length;
+
   const initials = useMemo(
     () => (user?.full_name ?? "U").slice(0, 1).toUpperCase(),
     [user?.full_name],
   );
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
@@ -126,19 +191,14 @@ export default function AppLayout() {
       <aside className="ui-sidebar">
         <div className="ui-sidebar-top">
           <Brand />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="ui-collapse-btn"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            onClick={() => setCollapsed((value) => !value)}
-          >
-            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-          </Button>
         </div>
-        <NavList collapsed={collapsed} />
+        <NavList collapsed={collapsed} layoutIdPrefix="desktop-nav" />
         <div className="ui-sidebar-footer">
-          <Link to="/settings" className="ui-sidebar-user" title={collapsed ? user?.full_name : undefined}>
+          <Link
+            to="/settings"
+            className="ui-sidebar-user"
+            title={collapsed ? user?.full_name : undefined}
+          >
             <span className="ui-avatar">{initials}</span>
             {!collapsed && (
               <span className="ui-sidebar-user-text">
@@ -172,6 +232,16 @@ export default function AppLayout() {
             >
               <Menu size={19} />
             </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ui-desktop-sidebar-toggle"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => setCollapsed((value) => !value)}
+            >
+              {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+            </Button>
             <div className="ui-breadcrumb">
               <span>FinPath</span>
               <span aria-hidden="true">/</span>
@@ -189,12 +259,61 @@ export default function AppLayout() {
             />
           </form>
 
+          <button
+            type="button"
+            className="ui-command-trigger"
+            onClick={() => setCommandOpen(true)}
+            aria-label="Open quick navigation palette"
+          >
+            <Command size={13} aria-hidden="true" />
+            <span>Jump</span>
+            <kbd className="ui-kbd">Ctrl K</kbd>
+          </button>
+
           <div className="ui-header-actions">
-            <Button variant="ghost" size="icon" asChild aria-label="Open insights">
-              <Link to="/insights">
-                <Bell size={18} aria-hidden="true" />
-              </Link>
-            </Button>
+            <GlassPopover>
+              <GlassPopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="ui-bell-btn"
+                  aria-label={`Notifications (${insights.length} observations)`}
+                >
+                  <Bell size={18} aria-hidden="true" />
+                  {warningCount > 0 && <span className="ui-notification-dot" aria-hidden="true" />}
+                </Button>
+              </GlassPopoverTrigger>
+              <GlassPopoverContent align="end">
+                <div className="ui-popover-header">
+                  <strong className="ui-inline-icon">
+                    <Sparkles size={14} aria-hidden="true" />
+                    Latest observations
+                  </strong>
+                  <Badge variant={warningCount > 0 ? "warning" : "ai"}>
+                    {warningCount > 0 ? `${warningCount} alerts` : `${insights.length} notes`}
+                  </Badge>
+                </div>
+                {insights.length === 0 ? (
+                  <p className="ui-muted">
+                    No observations yet for this month. Import statements or set budgets to surface
+                    alerts.
+                  </p>
+                ) : (
+                  <div className="ui-popover-list">
+                    {insights.slice(0, 4).map((item) => (
+                      <Link key={item.key} to="/insights" className="ui-popover-item">
+                        <strong>{item.title}</strong>
+                        <p>{item.message}</p>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                <Button asChild variant="link" size="sm" className="ui-full-button">
+                  <Link to="/insights">Open AI insights</Link>
+                </Button>
+              </GlassPopoverContent>
+            </GlassPopover>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className="ui-profile-trigger" aria-label="Open profile menu">
@@ -230,10 +349,10 @@ export default function AppLayout() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}
-              initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
+              variants={pageVariants}
+              initial={reducedMotion ? false : "initial"}
+              animate="animate"
+              exit={reducedMotion ? undefined : "exit"}
             >
               <Outlet />
             </motion.div>
@@ -241,11 +360,13 @@ export default function AppLayout() {
         </main>
       </div>
 
+      <GlassCommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
+
       <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
         <DialogContent className="ui-sheet">
           <DialogTitle className="visually-hidden">Navigation</DialogTitle>
           <Brand />
-          <NavList onNavigate={() => setMobileOpen(false)} />
+          <NavList onNavigate={() => setMobileOpen(false)} layoutIdPrefix="mobile-nav" />
         </DialogContent>
       </Dialog>
     </div>
