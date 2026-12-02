@@ -125,8 +125,72 @@ export interface ImportBatch {
   duplicate_rows: number;
   error_rows: number;
   error_summary: Record<string, unknown> | null;
+  source_metadata: Record<string, unknown> | null;
   created_at: string;
   completed_at: string | null;
+}
+
+export interface ImportParser {
+  name: string;
+  statement_type: string;
+  supports_mapping: boolean;
+}
+
+export interface ImportPreviewTransaction {
+  row_number: number;
+  transaction_date: string;
+  direction: "debit" | "credit";
+  amount: Money;
+  currency: string;
+  description_raw: string;
+  description_clean: string;
+  reference_number: string | null;
+  fingerprint: string;
+  status: "ready" | "duplicate";
+}
+
+export interface ImportPreviewError {
+  row_number: number;
+  error_code: string;
+  error_message: string;
+  raw_row: Record<string, unknown>;
+}
+
+export interface ImportReconciliation {
+  ledger_opening_balance: Money;
+  ledger_closing_balance: Money;
+  statement_opening_balance: Money | null;
+  statement_closing_balance: Money | null;
+  statement_net_movement: Money | null;
+  difference: Money | null;
+  is_consistent: boolean | null;
+  balance_sign: number;
+  note: string | null;
+}
+
+export interface ImportPreview {
+  file_name: string;
+  file_sha256: string;
+  file_size_bytes: number;
+  parser_name: string;
+  statement_type: string;
+  account_id: string;
+  currency: string;
+  total_rows: number;
+  ready_rows: number;
+  duplicate_rows: number;
+  error_rows: number;
+  rows: ImportPreviewTransaction[];
+  errors: ImportPreviewError[];
+  detected_columns: Record<string, string | null>;
+  mapping: Record<string, string | boolean>;
+  headers: string[];
+  delimiter: string;
+  header_line_number: number;
+  warnings: string[];
+  reconciliation: ImportReconciliation | null;
+  existing_batch_id: string | null;
+  preview_row_limit: number;
 }
 
 export type ResolutionStatus = "open" | "corrected" | "ignored";

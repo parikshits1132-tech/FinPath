@@ -194,6 +194,7 @@ class ImportBatch(Base):
     duplicate_rows: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     error_rows: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     error_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    source_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -207,6 +208,7 @@ class ImportBatch(Base):
         ),
         Index("ix_import_batches_user_sha", "user_id", "file_sha256"),
         Index("ix_import_batches_user_created", "user_id", text("created_at DESC")),
+        Index("ix_import_batches_account_created", "account_id", text("created_at DESC")),
     )
 
 
@@ -242,6 +244,12 @@ class ImportRowError(Base):
             "user_id",
             "import_batch_id",
             "resolution_status",
+        ),
+        Index(
+            "ix_import_row_errors_batch_row",
+            "user_id",
+            "import_batch_id",
+            "row_number",
         ),
     )
 
@@ -313,6 +321,7 @@ class FinancialTransaction(Base):
             text("transaction_date DESC"),
         ),
         Index("ix_financial_tx_user_transfer_group", "user_id", "transfer_group_id"),
+        Index("ix_financial_tx_user_batch", "user_id", "import_batch_id"),
     )
 
 

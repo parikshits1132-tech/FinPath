@@ -185,8 +185,9 @@
 .ui-collapse-btn {
   color: #9bb1d6 !important;
   flex: 0 0 auto;
+}
 
-  .ui-desktop-sidebar-toggle {
+.ui-desktop-sidebar-toggle {
     color: var(--muted-strong);
   }
 

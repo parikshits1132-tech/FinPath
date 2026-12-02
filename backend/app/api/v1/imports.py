@@ -1,4 +1,4 @@
-"""Statement upload, import status, and row-error resolution endpoints."""
+"""Statement upload, preview, status, retry, and row-error resolution endpoints."""
 
 from __future__ import annotations
 
@@ -6,6 +6,11 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from finpath_core.ingestion import (
+    ColumnMapping,
+    MappingError,
+    UnsupportedStatementError,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_rls_session
@@ -13,6 +18,8 @@ from app.core.config import get_settings
 from app.db.models import ImportBatch, ImportRowError, User
 from app.schemas.imports import (
     ImportBatchRead,
+    ImportParserRead,
+    ImportPreviewRead,
     ImportRowErrorRead,
     ResolveImportErrorRequest,
 )
@@ -22,15 +29,7 @@ from app.services.storage import get_storage
 router = APIRouter(prefix="/imports", tags=["imports"])
 
 
-@router.post("", response_model=ImportBatchRead, status_code=status.HTTP_201_CREATED)
-async def upload_statement(
-    current_user: Annotated[User, Depends(get_current_user)],
-    session: Annotated[AsyncSession, Depends(get_rls_session)],
-    account_id: Annotated[UUID, Form()],
-    file: Annotated[UploadFile, File()],
-    parser_name: Annotated[str, Form()] = "bank_csv",
-) -> ImportBatch:
-    """Upload a bank statement, archive it, parse rows, and deduplicate transactions."""
+async def _read_upload(file: UploadFile) -> bytes:
     settings = get_settings()
     content = await file.read(settings.max_import_file_bytes + 1)
     if len(content) > settings.max_import_file_bytes:
@@ -43,6 +42,89 @@ async def upload_statement(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file is empty",
         )
+    return content
+
+
+def _mapping_or_400(raw: str | None) -> ColumnMapping:
+    try:
+        return import_service.column_mapping_from_json(raw)
+    except MappingError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid column mapping: {exc}",
+        ) from exc
+
+
+@router.get("/parsers", response_model=list[ImportParserRead])
+async def list_import_parsers(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> list[import_service.ParserInfo]:
+    """List registered statement parsers and their mapping capabilities."""
+    return import_service.parser_catalogue()
+
+
+@router.post("/preview", response_model=ImportPreviewRead)
+async def preview_statement(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    account_id: Annotated[UUID, Form()],
+    file: Annotated[UploadFile, File()],
+    parser_name: Annotated[str, Form()] = "bank_csv",
+    mapping: Annotated[str | None, Form()] = None,
+    row_limit: Annotated[int, Query(ge=1, le=500)] = import_service.PREVIEW_ROW_LIMIT,
+) -> dict[str, object]:
+    """Parse a statement and report ready/duplicate/error rows without writing."""
+    content = await _read_upload(file)
+    column_mapping = _mapping_or_400(mapping)
+    try:
+        return await import_service.preview_import(
+            session,
+            user_id=current_user.id,
+            account_id=account_id,
+            file_name=file.filename or "statement.csv",
+            content=content,
+            parser_name=parser_name,
+            mapping=column_mapping,
+            row_limit=row_limit,
+        )
+    except import_service.UnknownParserError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown parser: {parser_name}",
+        ) from exc
+    except MappingError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid column mapping: {exc}",
+        ) from exc
+    except UnsupportedStatementError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Account not found"
+        ) from exc
+    except import_service.InactiveAccountError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Account '{exc}' is inactive; reactivate it before importing",
+        ) from exc
+
+
+@router.post("", response_model=ImportBatchRead, status_code=status.HTTP_201_CREATED)
+async def upload_statement(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    account_id: Annotated[UUID, Form()],
+    file: Annotated[UploadFile, File()],
+    parser_name: Annotated[str, Form()] = "bank_csv",
+    mapping: Annotated[str | None, Form()] = None,
+) -> ImportBatch:
+    """Upload a bank statement, archive it, parse rows, and deduplicate transactions."""
+    content = await _read_upload(file)
+    column_mapping = _mapping_or_400(mapping)
 
     try:
         return await import_service.process_import(
@@ -53,11 +135,17 @@ async def upload_statement(
             file_name=file.filename or "statement.csv",
             content=content,
             parser_name=parser_name,
+            mapping=column_mapping,
         )
     except import_service.UnknownParserError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unknown parser: {parser_name}",
+        ) from exc
+    except MappingError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid column mapping: {exc}",
         ) from exc
     except LookupError as exc:
         raise HTTPException(
@@ -91,6 +179,34 @@ async def get_import_batch(
 ) -> ImportBatch:
     """Fetch one import batch."""
     batch = await import_service.get_batch(session, current_user.id, batch_id)
+    if batch is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Import not found")
+    return batch
+
+
+@router.post(
+    "/{batch_id}/retry",
+    response_model=ImportBatchRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def retry_import_batch(
+    batch_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+) -> ImportBatch:
+    """Reprocess the archived source file into a new import batch."""
+    try:
+        batch = await import_service.retry_import(
+            session,
+            get_storage(),
+            user_id=current_user.id,
+            batch_id=batch_id,
+        )
+    except import_service.RawObjectMissingError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The archived source file is no longer available",
+        ) from exc
     if batch is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Import not found")
     return batch
