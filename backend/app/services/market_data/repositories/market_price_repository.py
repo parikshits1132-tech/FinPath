@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import MarketPrice
@@ -33,6 +33,7 @@ class MarketPriceRepository:
         data_status: str = "live",
     ) -> MarketPrice:
         """Insert or update a market price (idempotent by unique constraint)."""
+        asset_symbol = asset_symbol.strip().upper()
         stmt = select(MarketPrice).where(
             MarketPrice.asset_symbol == asset_symbol,
             MarketPrice.asset_type == asset_type,
@@ -46,7 +47,7 @@ class MarketPriceRepository:
             existing.quote_currency = quote_currency
             existing.market_timestamp = market_timestamp
             existing.data_status = data_status
-            existing.retrieved_at = datetime.utcnow()
+            existing.retrieved_at = datetime.now(UTC)
             if provider_asset_id is not None:
                 existing.provider_asset_id = provider_asset_id
             await self.session.flush()
@@ -74,9 +75,9 @@ class MarketPriceRepository:
         asset_type: AssetType,
         provider: str | None = None,
     ) -> MarketPrice | None:
-        """Get the latest market price for a symbol."""
+        """Get the latest market price for a symbol (case-insensitive)."""
         stmt = select(MarketPrice).where(
-            MarketPrice.asset_symbol == asset_symbol,
+            func.upper(MarketPrice.asset_symbol) == asset_symbol.strip().upper(),
             MarketPrice.asset_type == asset_type,
         )
         if provider:
@@ -98,15 +99,8 @@ class MarketPriceRepository:
             conditions.append(
                 (MarketPrice.asset_symbol == sym) & (MarketPrice.asset_type == atype)
             )
-        stmt = select(MarketPrice).where(
-            sa_or(*conditions)
-        )
+        stmt = select(MarketPrice).where(or_(*conditions))
         if provider:
             stmt = stmt.where(MarketPrice.provider == provider)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
-
-
-def sa_or(*conditions):
-    from sqlalchemy import or_
-    return or_(*conditions)

@@ -603,6 +603,13 @@ class HistoricalMarketPrice(Base):
 
     __table_args__ = (
         CheckConstraint("price > 0", name="ck_historical_market_prices_price_pos"),
+        UniqueConstraint(
+            "asset_symbol",
+            "asset_type",
+            "provider",
+            "observation_timestamp",
+            name="uq_historical_market_prices_observation",
+        ),
         Index(
             "ix_historical_market_prices_symbol_type_ts",
             "asset_symbol",
@@ -702,6 +709,244 @@ class AssetProviderMapping(Base):
         ),
         Index("ix_asset_provider_mappings_user_symbol", "user_id", "asset_symbol", "asset_type"),
         Index("ix_asset_provider_mappings_provider_id", "provider", "provider_asset_id"),
+    )
+
+
+class InvestmentInstrument(Base):
+    """Provider-agnostic description of a tradable investment instrument.
+
+    Instruments are global reference data (the same listed security can be held
+    by many users). A user's quantity and cost basis live in
+    :class:`InvestmentHolding`, so instrument metadata is never duplicated per
+    user. ``provider_asset_id`` is the vendor's canonical identifier and is
+    mandatory for crypto, where bare tickers are ambiguous (e.g. several coins
+    use ``SOL``).
+    """
+
+    __tablename__ = "investment_instruments"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    symbol: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    asset_type: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    provider_asset_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    quote_currency: Mapped[str] = mapped_column(
+        String(3), nullable=False, server_default="INR"
+    )
+    isin: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "asset_type IN ('equity','etf','mutual_fund','crypto','forex')",
+            name="ck_investment_instruments_asset_type",
+        ),
+        CheckConstraint(
+            "asset_type <> 'crypto' OR provider_asset_id IS NOT NULL",
+            name="ck_investment_instruments_crypto_provider_id",
+        ),
+        UniqueConstraint(
+            "symbol", "asset_type", "provider",
+            name="uq_investment_instruments_symbol_type_provider",
+        ),
+        Index("ix_investment_instruments_asset_type", "asset_type"),
+        Index(
+            "ix_investment_instruments_provider_asset",
+            "provider",
+            "provider_asset_id",
+        ),
+    )
+
+
+class InvestmentHolding(Base):
+    """A user's position in one investment instrument.
+
+    ``quantity`` is kept at 8 decimal places so fractional crypto and fund
+    units are not rounded away. Cost basis is the weighted average cost per
+    unit in ``cost_currency``; the service never overwrites it with market
+    prices.
+    """
+
+    __tablename__ = "investment_holdings"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    instrument_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("investment_instruments.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    quantity: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
+    average_cost_per_unit: Mapped[Decimal] = mapped_column(
+        Numeric(20, 6), nullable=False
+    )
+    cost_currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    purchased_at: Mapped[date | None] = mapped_column(Date, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_investment_holdings_quantity_pos"),
+        CheckConstraint(
+            "average_cost_per_unit >= 0",
+            name="ck_investment_holdings_cost_nonneg",
+        ),
+        UniqueConstraint(
+            "user_id", "instrument_id", name="uq_investment_holdings_user_instrument"
+        ),
+        Index("ix_investment_holdings_user", "user_id"),
+        Index("ix_investment_holdings_instrument", "instrument_id"),
+    )
+
+
+class PortfolioTarget(Base):
+    """A user's target portfolio weight for one asset type (rebalancing input)."""
+
+    __tablename__ = "portfolio_targets"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    asset_type: Mapped[str] = mapped_column(Text, nullable=False)
+    target_weight: Mapped[Decimal] = mapped_column(Numeric(7, 4), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "asset_type IN ('equity','etf','mutual_fund','crypto','forex')",
+            name="ck_portfolio_targets_asset_type",
+        ),
+        CheckConstraint(
+            "target_weight >= 0 AND target_weight <= 100",
+            name="ck_portfolio_targets_weight_range",
+        ),
+        UniqueConstraint(
+            "user_id", "asset_type", name="uq_portfolio_targets_user_asset_type"
+        ),
+    )
+
+
+class MarketDataRefreshRun(Base):
+    """Audit record for one user-scoped manual or scheduled price refresh."""
+
+    __tablename__ = "market_data_refresh_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    scope: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    total: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    success_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    failure_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    detail: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "scope IN ('manual','scheduled')",
+            name="ck_market_data_refresh_runs_scope",
+        ),
+        CheckConstraint(
+            "status IN ('running','success','partial','failed','skipped')",
+            name="ck_market_data_refresh_runs_status",
+        ),
+        Index(
+            "ix_market_data_refresh_runs_user_started",
+            "user_id",
+            text("started_at DESC"),
+        ),
+        Index(
+            "uq_market_data_refresh_runs_running",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'running'"),
+        ),
+    )
+
+
+class EconomicIndicator(Base):
+    """Historical observation from a public dataset such as RBI DBIE.
+
+    RBI is an economic-statistics source, not a real-time security price feed.
+    Dataset ID, unit, frequency and observation timestamp are stored with every
+    row so a value can never be mistaken for a live market quote.
+    """
+
+    __tablename__ = "economic_indicators"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    dataset_id: Mapped[str] = mapped_column(Text, nullable=False)
+    indicator_code: Mapped[str] = mapped_column(Text, nullable=False)
+    indicator_name: Mapped[str] = mapped_column(Text, nullable=False)
+    unit: Mapped[str] = mapped_column(Text, nullable=False)
+    frequency: Mapped[str] = mapped_column(Text, nullable=False)
+    observation_date: Mapped[date] = mapped_column(Date, nullable=False)
+    value: Mapped[Decimal] = mapped_column(Numeric(24, 6), nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    retrieved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "dataset_id",
+            "indicator_code",
+            "observation_date",
+            name="uq_economic_indicators_dataset_code_date",
+        ),
+        Index(
+            "ix_economic_indicators_code_date",
+            "indicator_code",
+            text("observation_date DESC"),
+        ),
     )
 
 

@@ -51,6 +51,6 @@ class AllocationRead(BaseModel):
     asset_allocation: list[AllocationSlice]
     liability_allocation: list[AllocationSlice]
     investments_note: str = (
-        "No investment holdings are recorded yet; investments_total is zero until the "
-        "investment domain ships."
+        "Investment holdings are valued at stored market prices on or before the "
+        "period end. Unpriced holdings are excluded rather than counted as zero."
     )

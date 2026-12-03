@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Literal
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import HistoricalMarketPrice
@@ -30,20 +31,41 @@ class HistoricalDataRepository:
         quote_currency: str,
         observation_timestamp: datetime,
         data_frequency: str = "daily",
-    ) -> HistoricalMarketPrice:
-        """Insert a historical price observation (append-only)."""
-        record = HistoricalMarketPrice(
-            asset_symbol=asset_symbol,
-            asset_type=asset_type,
-            provider=provider,
-            price=price,
-            quote_currency=quote_currency,
-            observation_timestamp=observation_timestamp,
-            data_frequency=data_frequency,
+    ) -> HistoricalMarketPrice | None:
+        """Insert a historical observation idempotently.
+
+        Re-running an ingestion for the same symbol/provider/timestamp does not
+        create a duplicate row; ``None`` is returned when the observation was
+        already present.
+        """
+        asset_symbol = asset_symbol.strip().upper()
+        stmt = (
+            insert(HistoricalMarketPrice)
+            .values(
+                asset_symbol=asset_symbol,
+                asset_type=asset_type,
+                provider=provider,
+                price=price,
+                quote_currency=quote_currency,
+                observation_timestamp=observation_timestamp,
+                data_frequency=data_frequency,
+            )
+            .on_conflict_do_nothing(
+                constraint="uq_historical_market_prices_observation"
+            )
+            .returning(HistoricalMarketPrice.id)
         )
-        self.session.add(record)
+        inserted_id = (await self.session.execute(stmt)).scalar_one_or_none()
         await self.session.flush()
-        await self.session.refresh(record)
+        if inserted_id is None:
+            return None
+        record = (
+            await self.session.execute(
+                select(HistoricalMarketPrice).where(
+                    HistoricalMarketPrice.id == inserted_id
+                )
+            )
+        ).scalar_one()
         return record
 
     async def get_historical_prices(
@@ -54,6 +76,7 @@ class HistoricalDataRepository:
         from_date: datetime | None = None,
         to_date: datetime | None = None,
         limit: int | None = None,
+        offset: int = 0,
     ) -> list[HistoricalMarketPrice]:
         """Get historical prices for a symbol within a date range."""
         stmt = select(HistoricalMarketPrice).where(
@@ -67,6 +90,8 @@ class HistoricalDataRepository:
         if to_date:
             stmt = stmt.where(HistoricalMarketPrice.observation_timestamp <= to_date)
         stmt = stmt.order_by(HistoricalMarketPrice.observation_timestamp.asc())
+        if offset:
+            stmt = stmt.offset(offset)
         if limit:
             stmt = stmt.limit(limit)
         result = await self.session.execute(stmt)

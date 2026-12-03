@@ -7,10 +7,13 @@ Never logs or exposes the API key.
 
 from __future__ import annotations
 
-import httpx
 import logging
+from contextlib import suppress
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from typing import Any, cast
+
+import httpx
 
 from app.core.config import get_settings
 from app.services.market_data.providers.base import (
@@ -20,6 +23,7 @@ from app.services.market_data.providers.base import (
     MarketDataQuote,
     ProviderError,
 )
+from app.services.market_data.retry import with_retry
 
 logger = logging.getLogger("finpath.market_data.alpha_vantage")
 
@@ -47,7 +51,12 @@ class AlphaVantageProvider(MarketDataProvider):
             self._client = httpx.AsyncClient(timeout=self._timeout)
         return self._client
 
-    async def _request(self, params: dict[str, str]) -> dict:
+    async def _request(self, params: dict[str, str]) -> dict[str, Any]:
+        return await with_retry(
+            lambda: self._request_once(params), provider=self.provider_name
+        )
+
+    async def _request_once(self, params: dict[str, str]) -> dict[str, Any]:
         if not self._api_key:
             raise ProviderError(
                 self.provider_name,
@@ -58,7 +67,7 @@ class AlphaVantageProvider(MarketDataProvider):
         try:
             response = await client.get(self._base_url, params={**params, "apikey": self._api_key})
             response.raise_for_status()
-            data = response.json()
+            data = cast(dict[str, Any], response.json())
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 429:
                 raise ProviderError(
@@ -112,15 +121,21 @@ class AlphaVantageProvider(MarketDataProvider):
             return None
 
     async def get_latest_price(
-        self, symbol: str, asset_type: AssetType, quote_currency: str = "INR"
+        self,
+        symbol: str,
+        asset_type: AssetType,
+        quote_currency: str = "INR",
+        *,
+        provider_asset_id: str | None = None,
     ) -> MarketDataQuote:
+        request_symbol = provider_asset_id or symbol
         if asset_type == "crypto":
             data = await self._request({
                 "function": _FUNCTION_CRYPTO,
-                "symbol": symbol,
+                "symbol": request_symbol,
                 "market": quote_currency,
             })
-            time_series_key = f"Time Series (Digital Currency Daily)"
+            time_series_key = "Time Series (Digital Currency Daily)"
             if time_series_key not in data:
                 raise ProviderError(
                     self.provider_name,
@@ -155,10 +170,17 @@ class AlphaVantageProvider(MarketDataProvider):
             )
 
         if asset_type == "forex":
+            pair = request_symbol.replace("-", "").replace("/", "").upper()
+            if len(pair) != 6 or not pair.isalpha():
+                raise ProviderError(
+                    self.provider_name,
+                    f"Invalid forex pair '{symbol}'; expected a 6-letter pair such as USDINR",
+                    retryable=False,
+                )
             data = await self._request({
                 "function": _FUNCTION_FX,
-                "from_symbol": symbol[:3],
-                "to_symbol": symbol[3:],
+                "from_symbol": pair[:3],
+                "to_symbol": pair[3:],
             })
             ts_key = "Time Series (FX Daily)"
             if ts_key not in data:
@@ -182,9 +204,9 @@ class AlphaVantageProvider(MarketDataProvider):
                 asset_name=None,
                 asset_type=asset_type,
                 provider=self.provider_name,
-                provider_asset_id=symbol,
+                provider_asset_id=pair,
                 price=price,
-                quote_currency=symbol[3:],
+                quote_currency=pair[3:],
                 market_timestamp=datetime.fromisoformat(latest_date).replace(tzinfo=UTC),
                 retrieved_at=datetime.now(UTC),
                 data_frequency="daily",
@@ -193,7 +215,7 @@ class AlphaVantageProvider(MarketDataProvider):
 
         data = await self._request({
             "function": _FUNCTION_GLOBAL_QUOTE,
-            "symbol": symbol,
+            "symbol": request_symbol,
         })
         quote = data.get("Global Quote")
         if not quote:
@@ -212,10 +234,10 @@ class AlphaVantageProvider(MarketDataProvider):
         market_ts = quote.get("07. latest trading day")
         market_timestamp = datetime.now(UTC)
         if market_ts:
-            try:
-                market_timestamp = datetime.strptime(market_ts, "%Y-%m-%d").replace(tzinfo=UTC)
-            except ValueError:
-                pass
+            with suppress(ValueError):
+                market_timestamp = datetime.strptime(market_ts, "%Y-%m-%d").replace(
+                    tzinfo=UTC
+                )
 
         return MarketDataQuote(
             asset_symbol=symbol,
@@ -232,14 +254,24 @@ class AlphaVantageProvider(MarketDataProvider):
         )
 
     async def get_multiple_prices(
-        self, symbols: list[tuple[str, AssetType]], quote_currency: str = "INR"
+        self,
+        symbols: list[tuple[str, AssetType]],
+        quote_currency: str = "INR",
+        *,
+        provider_asset_ids: dict[str, str] | None = None,
     ) -> list[MarketDataQuote]:
         import asyncio
 
+        ids = provider_asset_ids or {}
         results: list[MarketDataQuote] = []
         for sym, atype in symbols:
             try:
-                quote = await self.get_latest_price(sym, atype, quote_currency)
+                quote = await self.get_latest_price(
+                    sym,
+                    atype,
+                    quote_currency,
+                    provider_asset_id=ids.get(sym),
+                )
                 results.append(quote)
             except ProviderError:
                 logger.warning("Alpha Vantage failed for %s (%s)", sym, atype)
@@ -261,7 +293,7 @@ class AlphaVantageProvider(MarketDataProvider):
                 "symbol": symbol,
                 "market": quote_currency,
             })
-            ts_key = f"Time Series (Digital Currency Daily)"
+            ts_key = "Time Series (Digital Currency Daily)"
         else:
             data = await self._request({
                 "function": _FUNCTION_TIME_SERIES,
@@ -350,6 +382,10 @@ class AlphaVantageProvider(MarketDataProvider):
         )
 
     async def check_availability(self) -> bool:
+        settings = get_settings()
+        if not settings.market_data_provider_health_check_enabled:
+            # Do not burn a quota unit on a health check.
+            return bool(self._api_key)
         try:
             await self.get_latest_price("IBM", "equity", "USD")
             return True
@@ -365,8 +401,8 @@ class AlphaVantageProvider(MarketDataProvider):
         except ProviderError:
             return None
 
-    async def __aenter__(self) -> "AlphaVantageProvider":
+    async def __aenter__(self) -> AlphaVantageProvider:
         return self
 
-    async def __aexit__(self, *args) -> None:
+    async def __aexit__(self, *args: object) -> None:
         await self._close()

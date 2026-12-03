@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-import httpx
 import logging
+from contextlib import suppress
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from typing import Any, cast
+
+import httpx
 
 from app.core.config import get_settings
 from app.services.market_data.providers.base import (
@@ -15,8 +18,14 @@ from app.services.market_data.providers.base import (
     MarketDataQuote,
     ProviderError,
 )
+from app.services.market_data.retry import with_retry
 
 logger = logging.getLogger("finpath.market_data.coingecko")
+
+_FIAT_CODES = {
+    "usd", "eur", "gbp", "inr", "jpy", "cny", "aud", "cad", "chf",
+    "hkd", "sgd", "nzd", "sek", "nok", "dkk", "zar", "brl", "rub",
+}
 
 
 class CoinGeckoProvider(MarketDataProvider):
@@ -64,10 +73,20 @@ class CoinGeckoProvider(MarketDataProvider):
             self._client = None
 
     def _resolve_coin_id(self, symbol: str) -> str:
+        """Resolve a ticker to an explicit CoinGecko coin ID.
+
+        Unknown tickers are rejected rather than silently passed through, which
+        previously produced confidently wrong prices for ambiguous symbols.
+        """
         symbol_lower = symbol.lower().strip()
         if symbol_lower in self._SYMBOL_TO_ID:
             return self._SYMBOL_TO_ID[symbol_lower]
-        return symbol_lower
+        raise ProviderError(
+            self.provider_name,
+            f"Unknown coin ticker '{symbol}'; record an explicit CoinGecko coin ID "
+            "(for example 'bitcoin' or 'ethereum')",
+            retryable=False,
+        )
 
     def _parse_price(self, value: float | str | None) -> Decimal | None:
         if value is None:
@@ -77,23 +96,47 @@ class CoinGeckoProvider(MarketDataProvider):
         except (InvalidOperation, ValueError, TypeError):
             return None
 
-    async def _request(self, path: str, params: dict | None = None) -> dict:
+    async def _request(
+        self, path: str, params: dict[str, str] | None = None
+    ) -> dict[str, Any]:
+        return await with_retry(
+            lambda: self._request_once(path, params), provider=self.provider_name
+        )
+
+    async def _request_once(
+        self, path: str, params: dict[str, str] | None = None
+    ) -> dict[str, Any]:
         client = await self._get_client()
         try:
             response = await client.get(f"{self._base_url}{path}", params=params)
             response.raise_for_status()
-            return response.json()
+            return cast(dict[str, Any], response.json())
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 429:
-                raise ProviderError(self.provider_name, "Rate limit exceeded", retryable=True) from exc
+                raise ProviderError(
+                    self.provider_name, "Rate limit exceeded", retryable=True
+                ) from exc
             if exc.response.status_code == 404:
-                raise ProviderError(self.provider_name, "Resource not found", retryable=False) from exc
-            raise ProviderError(self.provider_name, f"HTTP error {exc.response.status_code}", retryable=True) from exc
+                raise ProviderError(
+                    self.provider_name, "Resource not found", retryable=False
+                ) from exc
+            raise ProviderError(
+                self.provider_name,
+                f"HTTP error {exc.response.status_code}",
+                retryable=True,
+            ) from exc
         except httpx.RequestError as exc:
-            raise ProviderError(self.provider_name, f"Network error: {exc!s}", retryable=True) from exc
+            raise ProviderError(
+                self.provider_name, f"Network error: {exc!s}", retryable=True
+            ) from exc
 
     async def get_latest_price(
-        self, symbol: str, asset_type: AssetType, quote_currency: str = "INR"
+        self,
+        symbol: str,
+        asset_type: AssetType,
+        quote_currency: str = "INR",
+        *,
+        provider_asset_id: str | None = None,
     ) -> MarketDataQuote:
         if asset_type != "crypto":
             raise ProviderError(
@@ -102,12 +145,17 @@ class CoinGeckoProvider(MarketDataProvider):
                 retryable=False,
             )
 
-        coin_id = self._resolve_coin_id(symbol)
+        coin_id = provider_asset_id or self._resolve_coin_id(symbol)
         vs_currency = quote_currency.lower()
 
         data = await self._request(
             f"/coins/{coin_id}",
-            params={"localization": "false", "tickers": "false", "community_data": "false", "developer_data": "false"},
+            params={
+                "localization": "false",
+                "tickers": "false",
+                "community_data": "false",
+                "developer_data": "false",
+            },
         )
 
         market_data = data.get("market_data", {})
@@ -145,16 +193,28 @@ class CoinGeckoProvider(MarketDataProvider):
         )
 
     async def get_multiple_prices(
-        self, symbols: list[tuple[str, AssetType]], quote_currency: str = "INR"
+        self,
+        symbols: list[tuple[str, AssetType]],
+        quote_currency: str = "INR",
+        *,
+        provider_asset_ids: dict[str, str] | None = None,
     ) -> list[MarketDataQuote]:
         vs_currency = quote_currency.lower()
+        ids = provider_asset_ids or {}
         coin_ids = []
         symbol_map: dict[str, str] = {}
 
         for sym, _ in symbols:
-            cid = self._resolve_coin_id(sym)
+            try:
+                cid = ids.get(sym) or self._resolve_coin_id(sym)
+            except ProviderError:
+                logger.warning("CoinGecko: skipping unresolved ticker %s", sym)
+                continue
             coin_ids.append(cid)
             symbol_map[cid] = sym
+
+        if not coin_ids:
+            return []
 
         ids_param = ",".join(coin_ids)
         data = await self._request(
@@ -182,10 +242,8 @@ class CoinGeckoProvider(MarketDataProvider):
 
             market_ts = datetime.now(UTC)
             if last_updated:
-                try:
+                with suppress(ValueError, OSError, TypeError):
                     market_ts = datetime.fromtimestamp(int(last_updated), tz=UTC)
-                except (ValueError, OSError, TypeError):
-                    pass
 
             results.append(
                 MarketDataQuote(
@@ -211,6 +269,8 @@ class CoinGeckoProvider(MarketDataProvider):
         quote_currency: str = "INR",
         from_date: datetime | None = None,
         to_date: datetime | None = None,
+        *,
+        provider_asset_id: str | None = None,
     ) -> list[MarketDataQuote]:
         if asset_type != "crypto":
             raise ProviderError(
@@ -219,7 +279,7 @@ class CoinGeckoProvider(MarketDataProvider):
                 retryable=False,
             )
 
-        coin_id = self._resolve_coin_id(symbol)
+        coin_id = provider_asset_id or self._resolve_coin_id(symbol)
         vs_currency = quote_currency.lower()
 
         from datetime import timedelta
@@ -265,6 +325,12 @@ class CoinGeckoProvider(MarketDataProvider):
     async def get_exchange_rate(
         self, base_currency: str, quote_currency: str
     ) -> ExchangeRateQuote:
+        if base_currency.lower() in _FIAT_CODES:
+            raise ProviderError(
+                self.provider_name,
+                "CoinGecko is not a fiat FX provider; use the frankfurter provider",
+                retryable=False,
+            )
         vs_currency = quote_currency.lower()
         data = await self._request(
             "/simple/price",
@@ -298,6 +364,9 @@ class CoinGeckoProvider(MarketDataProvider):
         )
 
     async def check_availability(self) -> bool:
+        settings = get_settings()
+        if not settings.market_data_provider_health_check_enabled:
+            return True
         try:
             await self.get_latest_price("bitcoin", "crypto", "usd")
             return True
@@ -316,8 +385,8 @@ class CoinGeckoProvider(MarketDataProvider):
         except ProviderError:
             return None
 
-    async def __aenter__(self) -> "CoinGeckoProvider":
+    async def __aenter__(self) -> CoinGeckoProvider:
         return self
 
-    async def __aexit__(self, *args) -> None:
+    async def __aexit__(self, *args: object) -> None:
         await self._close()

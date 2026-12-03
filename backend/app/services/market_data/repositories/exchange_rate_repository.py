@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -38,7 +38,7 @@ class ExchangeRateRepository:
         if existing:
             existing.exchange_rate = rate
             existing.provider = provider
-            existing.retrieved_at = datetime.utcnow()
+            existing.retrieved_at = datetime.now(UTC)
             await self.session.flush()
             await self.session.refresh(existing)
             return existing

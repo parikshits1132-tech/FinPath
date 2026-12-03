@@ -12,7 +12,6 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-
 AssetType = Literal["equity", "etf", "crypto", "forex"]
 
 
@@ -63,15 +62,32 @@ class MarketDataProvider(ABC):
 
     @abstractmethod
     async def get_latest_price(
-        self, symbol: str, asset_type: AssetType, quote_currency: str = "INR"
+        self,
+        symbol: str,
+        asset_type: AssetType,
+        quote_currency: str = "INR",
+        *,
+        provider_asset_id: str | None = None,
     ) -> MarketDataQuote:
-        """Fetch the latest price for a single symbol."""
+        """Fetch the latest price for a single symbol.
+
+        ``provider_asset_id`` is the explicit vendor identifier (for example a
+        CoinGecko coin ID) and takes precedence over ticker heuristics.
+        """
 
     @abstractmethod
     async def get_multiple_prices(
-        self, symbols: list[tuple[str, AssetType]], quote_currency: str = "INR"
+        self,
+        symbols: list[tuple[str, AssetType]],
+        quote_currency: str = "INR",
+        *,
+        provider_asset_ids: dict[str, str] | None = None,
     ) -> list[MarketDataQuote]:
-        """Fetch latest prices for multiple symbols (batched where supported)."""
+        """Fetch latest prices for multiple symbols (batched where supported).
+
+        ``provider_asset_ids`` optionally maps FinPath symbols to explicit
+        vendor identifiers so batched requests can honour recorded mappings.
+        """
 
     @abstractmethod
     async def get_historical_prices(

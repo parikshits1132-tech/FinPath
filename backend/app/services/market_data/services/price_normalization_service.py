@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from decimal import Decimal
+from typing import Any
 
-from app.db.models import AssetType
 from app.services.market_data.providers.base import (
     ExchangeRateQuote,
     MarketDataQuote,
@@ -15,7 +13,7 @@ from app.services.market_data.providers.base import (
 class PriceNormalizationService:
     """Normalise provider-specific responses into a common internal format."""
 
-    def normalize_quote(self, quote: MarketDataQuote) -> dict:
+    def normalize_quote(self, quote: MarketDataQuote) -> dict[str, Any]:
         """Convert a MarketDataQuote to a plain dict for storage/API."""
         return {
             "asset_symbol": quote.asset_symbol,
@@ -31,7 +29,7 @@ class PriceNormalizationService:
             "data_status": quote.data_status,
         }
 
-    def normalize_exchange_rate(self, rate: ExchangeRateQuote) -> dict:
+    def normalize_exchange_rate(self, rate: ExchangeRateQuote) -> dict[str, Any]:
         """Convert an ExchangeRateQuote to a plain dict for storage/API."""
         return {
             "base_currency": rate.base_currency,

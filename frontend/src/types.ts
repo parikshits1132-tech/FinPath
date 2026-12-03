@@ -380,3 +380,190 @@ export interface Allocation {
   liability_allocation: AllocationSlice[];
   investments_note: string;
 }
+
+export type InvestmentAssetType = "equity" | "etf" | "mutual_fund" | "crypto" | "forex";
+export type PriceStatus = "live" | "stale" | "unavailable" | "fx_unavailable";
+export type RefreshStatus = "running" | "success" | "partial" | "failed" | "skipped";
+
+export interface InvestmentInstrument {
+  id: string;
+  symbol: string;
+  name: string;
+  asset_type: InvestmentAssetType;
+  provider: string;
+  provider_asset_id: string | null;
+  quote_currency: string;
+  isin: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Holding {
+  id: string;
+  instrument_id: string;
+  symbol: string;
+  name: string;
+  asset_type: InvestmentAssetType;
+  provider: string;
+  provider_asset_id: string | null;
+  quote_currency: string;
+  isin: string | null;
+  quantity: string;
+  average_cost_per_unit: string;
+  cost_currency: string;
+  purchased_at: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HoldingValuation {
+  holding_id: string;
+  instrument_id: string;
+  symbol: string;
+  name: string;
+  asset_type: InvestmentAssetType;
+  provider: string;
+  provider_asset_id: string | null;
+  quantity: string;
+  average_cost_per_unit: string;
+  cost_currency: string;
+  market_price: string | null;
+  price_currency: string | null;
+  price_timestamp: string | null;
+  price_retrieved_at: string | null;
+  price_status: PriceStatus;
+  fx_rate: string | null;
+  market_value: string | null;
+  market_value_inr: Money | null;
+  cost_basis: string;
+  cost_basis_inr: Money | null;
+  unrealised_gain_inr: Money | null;
+  unrealised_gain_percent: number | null;
+}
+
+export interface Coverage {
+  total_holdings: number;
+  priced_holdings: number;
+  stale_holdings: number;
+  unpriced_holdings: number;
+  fx_unavailable_holdings: number;
+  priced_percent: number;
+}
+
+export interface PortfolioValuation {
+  as_of: string;
+  reporting_currency: string;
+  holdings: HoldingValuation[];
+  holdings_count: number;
+  market_value_inr: Money | null;
+  cost_basis_inr: Money | null;
+  unrealised_gain_inr: Money | null;
+  unrealised_gain_percent: number | null;
+  coverage: Coverage;
+  is_estimate: boolean;
+  warnings: string[];
+  methodology: string;
+}
+
+export interface InvestmentAllocationItem {
+  key: string;
+  label: string;
+  market_value_inr: Money;
+  percent: number;
+  holdings_count: number;
+}
+
+export interface InvestmentAllocation {
+  as_of: string;
+  reporting_currency: string;
+  total_market_value_inr: Money | null;
+  by_asset_type: InvestmentAllocationItem[];
+  by_holding: InvestmentAllocationItem[];
+  coverage: Coverage;
+  unpriced_symbols: string[];
+  warnings: string[];
+}
+
+export interface PerformancePoint {
+  as_of: string;
+  market_value_inr: Money;
+  covered_holdings: number;
+  total_holdings: number;
+  coverage_percent: number;
+}
+
+export interface InvestmentPerformance {
+  start_date: string | null;
+  end_date: string | null;
+  start_value_inr: Money | null;
+  end_value_inr: Money | null;
+  change_amount_inr: Money | null;
+  change_percent: number | null;
+  cost_basis_inr: Money | null;
+  points: PerformancePoint[];
+  coverage: Coverage;
+  is_estimate: boolean;
+  methodology: string;
+  warnings: string[];
+}
+
+export interface TargetAllocationRead {
+  id: string;
+  asset_type: InvestmentAssetType;
+  target_weight: string;
+  updated_at: string;
+}
+
+export interface RebalanceRow {
+  asset_type: InvestmentAssetType;
+  current_value_inr: Money;
+  current_percent: number;
+  target_percent: number;
+  target_value_inr: Money;
+  drift_percent: number;
+  action: "buy" | "sell" | "hold";
+  amount_inr: Money;
+}
+
+export interface SimulatedTrade {
+  symbol: string;
+  name: string;
+  action: "buy" | "sell";
+  amount_inr: Money;
+  estimated_quantity: string | null;
+  price_status: PriceStatus;
+}
+
+export interface RebalanceSimulation {
+  as_of: string;
+  reporting_currency: string;
+  total_market_value_inr: Money | null;
+  rows: RebalanceRow[];
+  trades: SimulatedTrade[];
+  coverage: Coverage;
+  is_simulation: boolean;
+  warnings: string[];
+  methodology: string;
+}
+
+export interface RefreshResult {
+  run_id: string | null;
+  status: RefreshStatus;
+  total: number;
+  success: number;
+  failed: number;
+  timestamp: string;
+}
+
+export interface RefreshRun {
+  id: string;
+  scope: "manual" | "scheduled";
+  status: RefreshStatus;
+  total: number;
+  success_count: number;
+  failure_count: number;
+  detail: Record<string, unknown>;
+  started_at: string;
+  completed_at: string | null;
+}

@@ -5,17 +5,22 @@ Supports Frankfurter (no API key required) and ExchangeRate.host as fallbacks.
 
 from __future__ import annotations
 
-import httpx
 import logging
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from typing import Any, cast
+
+import httpx
 
 from app.core.config import get_settings
 from app.services.market_data.providers.base import (
+    AssetType,
     ExchangeRateQuote,
     MarketDataProvider,
+    MarketDataQuote,
     ProviderError,
 )
+from app.services.market_data.retry import with_retry
 
 logger = logging.getLogger("finpath.market_data.exchange_rate")
 
@@ -51,12 +56,21 @@ class ExchangeRateProvider(MarketDataProvider):
         except (InvalidOperation, ValueError, TypeError):
             return None
 
-    async def _request(self, path: str, params: dict | None = None) -> dict:
+    async def _request(
+        self, path: str, params: dict[str, str] | None = None
+    ) -> dict[str, Any]:
+        return await with_retry(
+            lambda: self._request_once(path, params), provider=self.provider_name
+        )
+
+    async def _request_once(
+        self, path: str, params: dict[str, str] | None = None
+    ) -> dict[str, Any]:
         client = await self._get_client()
         try:
             response = await client.get(f"{self._base_url}{path}", params=params)
             response.raise_for_status()
-            return response.json()
+            return cast(dict[str, Any], response.json())
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 429:
                 raise ProviderError(
@@ -75,8 +89,13 @@ class ExchangeRateProvider(MarketDataProvider):
             ) from exc
 
     async def get_latest_price(
-        self, symbol: str, asset_type: str, quote_currency: str = "INR"
-    ) -> None:  # type: ignore[override]
+        self,
+        symbol: str,
+        asset_type: AssetType,
+        quote_currency: str = "INR",
+        *,
+        provider_asset_id: str | None = None,
+    ) -> MarketDataQuote:
         """ExchangeRateProvider does not support get_latest_price directly."""
         raise ProviderError(
             self.provider_name,
@@ -85,8 +104,12 @@ class ExchangeRateProvider(MarketDataProvider):
         )
 
     async def get_multiple_prices(
-        self, symbols: list[tuple[str, str]], quote_currency: str = "INR"
-    ) -> list:  # type: ignore[override]
+        self,
+        symbols: list[tuple[str, AssetType]],
+        quote_currency: str = "INR",
+        *,
+        provider_asset_ids: dict[str, str] | None = None,
+    ) -> list[MarketDataQuote]:
         raise ProviderError(
             self.provider_name,
             "Use get_exchange_rate instead of get_multiple_prices",
@@ -96,11 +119,11 @@ class ExchangeRateProvider(MarketDataProvider):
     async def get_historical_prices(
         self,
         symbol: str,
-        asset_type: str,
+        asset_type: AssetType,
         quote_currency: str = "INR",
         from_date: datetime | None = None,
         to_date: datetime | None = None,
-    ) -> list:  # type: ignore[override]
+    ) -> list[MarketDataQuote]:
         raise ProviderError(
             self.provider_name,
             "Use get_exchange_rate for historical rates",
@@ -157,8 +180,8 @@ class ExchangeRateProvider(MarketDataProvider):
     ) -> str | None:
         return symbol
 
-    async def __aenter__(self) -> "ExchangeRateProvider":
+    async def __aenter__(self) -> ExchangeRateProvider:
         return self
 
-    async def __aexit__(self, *args) -> None:
+    async def __aexit__(self, *args: object) -> None:
         await self._close()

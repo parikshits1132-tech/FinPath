@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from decimal import Decimal
+from datetime import datetime
 from typing import Literal
 
-from app.db.models import AssetType
-from app.services.market_data.providers.base import MarketDataProvider, MarketDataQuote
+from app.services.market_data.providers.base import MarketDataProvider
 from app.services.market_data.repositories.historical_data_repository import (
     HistoricalDataRepository,
 )
@@ -53,11 +51,13 @@ class HistoricalDataService:
 
         stored = 0
         for quote in quotes:
-            is_valid, data_status, _ = self.validator.validate_quote(quote)
+            is_valid, data_status, _ = self.validator.validate_quote(
+                quote, check_staleness=False
+            )
             if not is_valid:
                 continue
 
-            await self.repository.insert_price(
+            inserted = await self.repository.insert_price(
                 asset_symbol=quote.asset_symbol,
                 asset_type=quote.asset_type,
                 provider=quote.provider,
@@ -66,6 +66,6 @@ class HistoricalDataService:
                 observation_timestamp=quote.market_timestamp,
                 data_frequency=quote.data_frequency,
             )
-            stored += 1
-
+            if inserted is not None:
+                stored += 1
         return stored

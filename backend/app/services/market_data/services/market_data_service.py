@@ -2,33 +2,23 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
-from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.db.models import (
-    Asset,
-    AssetProviderMapping,
-    ExchangeRate,
-    HistoricalMarketPrice,
     MarketPrice,
-    ProviderConfig,
-    User,
 )
+from app.services.market_data.providers.alpha_vantage import AlphaVantageProvider
 from app.services.market_data.providers.base import (
-    AssetType,
     ExchangeRateQuote,
     MarketDataProvider,
     MarketDataQuote,
     ProviderError,
 )
-from app.services.market_data.providers.alpha_vantage import AlphaVantageProvider
 from app.services.market_data.providers.coingecko import CoinGeckoProvider
 from app.services.market_data.providers.exchange_rate import ExchangeRateProvider
 from app.services.market_data.repositories.exchange_rate_repository import (
@@ -42,9 +32,6 @@ from app.services.market_data.repositories.market_price_repository import (
 )
 from app.services.market_data.services.currency_conversion_service import (
     CurrencyConversionService,
-)
-from app.services.market_data.services.historical_data_service import (
-    HistoricalDataService,
 )
 from app.services.market_data.services.price_normalization_service import (
     PriceNormalizationService,
@@ -95,8 +82,14 @@ class MarketDataService:
         asset_type: AssetTypeLiteral,
         provider_name: str | None = None,
         quote_currency: str = "INR",
+        *,
+        provider_asset_id: str | None = None,
     ) -> MarketDataQuote | None:
-        providers_to_try = [provider_name] if provider_name else ["alpha_vantage", "coingecko", "frankfurter"]
+        providers_to_try = (
+            [provider_name]
+            if provider_name
+            else ["alpha_vantage", "coingecko", "frankfurter"]
+        )
 
         for pname in providers_to_try:
             provider = self._get_provider(pname)
@@ -105,7 +98,12 @@ class MarketDataService:
             if asset_type not in provider.supported_asset_types:
                 continue
             try:
-                return await provider.get_latest_price(symbol, asset_type, quote_currency)
+                return await provider.get_latest_price(
+                    symbol,
+                    asset_type,
+                    quote_currency,
+                    provider_asset_id=provider_asset_id,
+                )
             except ProviderError as exc:
                 logger.warning("Provider %s failed for %s: %s", pname, symbol, exc.message)
                 continue
@@ -117,21 +115,46 @@ class MarketDataService:
         symbols: list[tuple[str, AssetTypeLiteral]],
         provider_name: str | None = None,
         quote_currency: str = "INR",
+        *,
+        provider_asset_ids: dict[str, str] | None = None,
+        fallback: bool = True,
     ) -> list[MarketDataQuote]:
-        results: list[MarketDataQuote] = []
+        if not symbols:
+            return []
 
         if provider_name:
             provider = self._get_provider(provider_name)
-            if provider and all(
-                at in provider.supported_asset_types for _, at in symbols
-            ):
+            supports_batch = bool(
+                provider
+                and all(at in provider.supported_asset_types for _, at in symbols)
+            )
+            if provider and supports_batch:
                 try:
-                    return await provider.get_multiple_prices(symbols, quote_currency)
+                    return await provider.get_multiple_prices(
+                        symbols,
+                        quote_currency,
+                        provider_asset_ids=provider_asset_ids,
+                    )
                 except ProviderError as exc:
-                    logger.warning("Batch fetch failed for %s: %s", provider_name, exc.message)
+                    logger.warning(
+                        "Batch fetch failed for %s: %s", provider_name, exc.message
+                    )
+                    if not fallback:
+                        raise
 
+        if not fallback:
+            return []
+
+        results: list[MarketDataQuote] = []
+        ids = provider_asset_ids or {}
         for symbol, asset_type in symbols:
-            quote = await self.get_latest_price(symbol, asset_type, provider_name, quote_currency)
+            quote = await self.get_latest_price(
+                symbol,
+                asset_type,
+                provider_name,
+                quote_currency,
+                provider_asset_id=ids.get(symbol),
+            )
             if quote:
                 results.append(quote)
 
@@ -143,7 +166,6 @@ class MarketDataService:
             logger.warning(
                 "Rejecting price for %s: %s", quote.asset_symbol, rejection_reason
             )
-            quote.data_status = data_status
 
         existing = await self.price_repo.get_latest_price(
             quote.asset_symbol, quote.asset_type, quote.provider
@@ -155,6 +177,10 @@ class MarketDataService:
             )
             return existing
 
+        # Never persist an invalid price for a symbol that has no stored price yet.
+        if not is_valid and existing is None:
+            return None
+
         return await self.price_repo.upsert_price(
             asset_symbol=quote.asset_symbol,
             asset_type=quote.asset_type,
@@ -163,7 +189,7 @@ class MarketDataService:
             quote_currency=quote.quote_currency,
             market_timestamp=quote.market_timestamp,
             provider_asset_id=quote.provider_asset_id,
-            data_status=quote.data_status,
+            data_status=data_status or "live",
         )
 
     async def store_historical_price(self, quote: MarketDataQuote) -> None:
@@ -185,6 +211,19 @@ class MarketDataService:
             provider=rate.provider,
             rate_timestamp=rate.rate_timestamp,
         )
+
+    async def fetch_exchange_rate(
+        self, base_currency: str, quote_currency: str
+    ) -> ExchangeRateQuote:
+        """Fetch a live FX rate and store it with provider provenance."""
+        provider = self._get_provider("frankfurter")
+        if not isinstance(provider, ExchangeRateProvider):
+            raise ProviderError(
+                "frankfurter", "Exchange-rate provider is not configured"
+            )
+        quote = await provider.get_exchange_rate(base_currency, quote_currency)
+        await self.store_exchange_rate(quote)
+        return quote
 
     async def refresh_provider_config(self) -> None:
         pass

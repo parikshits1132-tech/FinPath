@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     market_data_retry_base_delay_seconds: float = 1.0
     market_data_request_timeout_seconds: float = 10.0
     market_data_stale_threshold_minutes: int = 240
+    # Health checks must not consume a provider's limited free quota by default.
+    market_data_provider_health_check_enabled: bool = False
 
 
 @lru_cache
