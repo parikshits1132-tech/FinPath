@@ -11,16 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.common import Money
 
-ImportStatus = Literal[
-    "pending",
-    "processing",
-    "staged",
-    "validated",
-    "completed",
-    "partial_failed",
-    "failed",
-    "cancelled",
-]
+ImportStatus = Literal["pending", "processing", "completed", "partial_failed", "failed"]
 ResolutionStatus = Literal["open", "corrected", "ignored"]
 PreviewRowStatus = Literal["ready", "duplicate"]
 
@@ -31,27 +22,18 @@ class ImportBatchRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    account_id: UUID | None
-    source_id: UUID | None
-    dataset_type: str
-    source_kind: str
-    idempotency_key: str | None
-    schema_version: str
-    is_demo: bool
+    account_id: UUID
     parser_name: str
     file_name: str
     file_sha256: str
     raw_object_key: str
     parsed_parquet_key: str | None
-    staging_object_key: str | None
     file_size_bytes: int
     status: ImportStatus
     total_rows: int
     inserted_rows: int
     duplicate_rows: int
     error_rows: int
-    finalized_rows: int
-    skipped_rows: int
     error_summary: dict[str, Any] | None
     source_metadata: dict[str, Any] | None
     created_at: datetime
@@ -65,10 +47,6 @@ class ImportRowErrorRead(BaseModel):
 
     id: UUID
     import_batch_id: UUID
-    staging_row_id: UUID | None
-    dataset_type: str
-    severity: str
-    rule_code: str | None
     row_number: int
     error_code: str
     error_message: str
@@ -176,3 +154,4 @@ class ImportParserRead(BaseModel):
     name: str
     statement_type: str
     supports_mapping: bool
+
