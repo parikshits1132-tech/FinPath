@@ -20,6 +20,7 @@ import type {
   ImportBatch,
   ImportPreview,
   ImportRowError,
+  MappingProfile,
 } from "../types";
 
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -46,23 +47,38 @@ function buildMappingPayload(mapping: Record<string, string>): Record<string, st
   return payload;
 }
 
+function mappingFromProfile(profile: MappingProfile): Record<string, string> {
+  const mapping: Record<string, string> = {};
+  for (const field of MAPPING_FIELDS) {
+    const value = profile.mapping[field.key];
+    if (typeof value === "string" && value.trim()) mapping[field.key] = value;
+  }
+  return mapping;
+}
+
 const statusVariants: Record<
   ImportBatch["status"],
   "success" | "warning" | "danger" | "neutral"
 > = {
   pending: "neutral",
   processing: "neutral",
+  staged: "neutral",
+  validated: "neutral",
   completed: "success",
   partial_failed: "warning",
   failed: "danger",
+  cancelled: "neutral",
 };
 
 const statusLabels: Record<ImportBatch["status"], string> = {
   pending: "Pending",
   processing: "Processing",
+  staged: "Staged",
+  validated: "Validated",
   completed: "Completed",
   partial_failed: "Partial",
   failed: "Failed",
+  cancelled: "Cancelled",
 };
 
 interface Preview {
@@ -261,6 +277,8 @@ export default function ImportPage() {
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [mappingTouched, setMappingTouched] = useState(false);
   const [mappingDirty, setMappingDirty] = useState(false);
+  const [mappingProfileId, setMappingProfileId] = useState("");
+  const [profileName, setProfileName] = useState("");
   const [result, setResult] = useState<ImportBatch | null>(null);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
 
@@ -272,6 +290,11 @@ export default function ImportPage() {
     queryKey: ["imports"],
     queryFn: () => api.get<ImportBatch[]>("/imports?limit=50"),
   });
+  const mappingProfilesQuery = useQuery({
+    queryKey: ["mapping-profiles", "transactions"],
+    queryFn: () =>
+      api.get<MappingProfile[]>("/mapping-profiles?dataset_type=transactions"),
+  });
   const errorsQuery = useQuery({
     queryKey: ["imports", selectedBatchId, "errors"],
     queryFn: () => api.get<ImportRowError[]>(`/imports/${selectedBatchId}/errors`),
@@ -280,6 +303,7 @@ export default function ImportPage() {
 
   const accounts = accountsQuery.data ?? [];
   const batches = batchesQuery.data ?? [];
+  const mappingProfiles = mappingProfilesQuery.data ?? [];
   const errors = errorsQuery.data ?? [];
   const openErrors = errors.filter((item) => item.resolution_status === "open");
   const selectedBatch = batches.find((batch) => batch.id === selectedBatchId) ?? result;
@@ -294,6 +318,9 @@ export default function ImportPage() {
       const mappingPayload = buildMappingPayload(mapping);
       if (Object.keys(mappingPayload).length > 0) {
         form.append("mapping", JSON.stringify(mappingPayload));
+      }
+      if (mappingProfileId) {
+        form.append("mapping_profile_id", mappingProfileId);
       }
     }
     return form;
@@ -459,7 +486,10 @@ export default function ImportPage() {
       {
         accessorKey: "account_id",
         header: "Account",
-        cell: ({ row }) => accountNames.get(row.original.account_id) ?? "—",
+        cell: ({ row }) =>
+          row.original.account_id
+            ? accountNames.get(row.original.account_id) ?? "—"
+            : "—",
       },
       {
         accessorKey: "status",

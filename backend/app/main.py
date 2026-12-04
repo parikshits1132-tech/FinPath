@@ -13,12 +13,14 @@ from app.api.v1.analytics import router as analytics_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.budgets import router as budgets_router
 from app.api.v1.categories import router as categories_router
+from app.api.v1.data_sources import router as data_sources_router
 from app.api.v1.exports import router as exports_router
 from app.api.v1.goals import router as goals_router
 from app.api.v1.health import router as health_router
 from app.api.v1.imports import router as imports_router
 from app.api.v1.insights import router as insights_router
 from app.api.v1.investments import router as investments_router
+from app.api.v1.mapping_profiles import router as mapping_profiles_router
 from app.api.v1.market_data import router as market_data_router
 from app.api.v1.networth import router as networth_router
 from app.api.v1.portfolio import assets_router, liabilities_router
@@ -86,6 +88,8 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(accounts_router, prefix="/api/v1")
     app.include_router(imports_router, prefix="/api/v1")
+    app.include_router(data_sources_router, prefix="/api/v1")
+    app.include_router(mapping_profiles_router, prefix="/api/v1")
     app.include_router(categories_router, prefix="/api/v1")
     app.include_router(cashflow_router, prefix="/api/v1")
     app.include_router(transactions_router, prefix="/api/v1")

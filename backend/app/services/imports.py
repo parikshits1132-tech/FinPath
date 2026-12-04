@@ -450,11 +450,37 @@ async def process_import(
     parser_name: str = "bank_csv",
     mapping: ColumnMapping | None = None,
     retry_of_batch_id: UUID | None = None,
+    source_id: UUID | None = None,
+    dataset_type: str = "transactions",
+    source_kind: str = "file_upload",
+    idempotency_key: str | None = None,
+    is_demo: bool = False,
+    schema_version: str = "1",
 ) -> ImportBatch:
-    """Parse, deduplicate, and persist one uploaded statement."""
+    """Parse, deduplicate, and persist one uploaded statement.
+
+    The optional metadata arguments are used by the generic ingestion kernel.
+    Existing callers that omit them keep the original statement behaviour.
+    """
     if parser_name not in PARSER_REGISTRY:
         raise UnknownParserError(parser_name)
     mapping = mapping or ColumnMapping()
+
+    if idempotency_key is not None:
+        if source_id is None:
+            raise ValueError("source_id is required when idempotency_key is set")
+        existing_batch = (
+            await session.execute(
+                select(ImportBatch).where(
+                    ImportBatch.user_id == user_id,
+                    ImportBatch.source_id == source_id,
+                    ImportBatch.dataset_type == dataset_type,
+                    ImportBatch.idempotency_key == idempotency_key,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_batch is not None:
+            return existing_batch
 
     account = await _load_account(session, user_id, account_id)
 
@@ -466,6 +492,12 @@ async def process_import(
         id=batch_id,
         user_id=user_id,
         account_id=account_id,
+        source_id=source_id,
+        dataset_type=dataset_type,
+        source_kind=source_kind,
+        idempotency_key=idempotency_key,
+        schema_version=schema_version,
+        is_demo=is_demo,
         parser_name=parser_name,
         file_name=safe_name,
         file_sha256=digest,
@@ -481,6 +513,12 @@ async def process_import(
     source_metadata: dict[str, Any] = {
         "parser_name": parser_name,
         "statement_type": PARSER_STATEMENT_TYPES.get(parser_name, "statement"),
+        "dataset_type": dataset_type,
+        "source_kind": source_kind,
+        "source_id": None if source_id is None else str(source_id),
+        "idempotency_key": idempotency_key,
+        "is_demo": is_demo,
+        "schema_version": schema_version,
         "column_mapping": mapping.to_dict(),
         "mapping_supported": PARSER_SUPPORTS_MAPPING.get(parser_name, False),
         "retry_of_batch_id": None if retry_of_batch_id is None else str(retry_of_batch_id),
@@ -608,6 +646,8 @@ async def process_import(
     batch.inserted_rows = inserted
     batch.duplicate_rows = duplicates
     batch.error_rows = len(parsed.errors)
+    batch.finalized_rows = inserted
+    batch.skipped_rows = duplicates
     batch.parsed_parquet_key = parquet_key
     batch.error_summary = summary
     batch.source_metadata = source_metadata
@@ -633,6 +673,9 @@ async def retry_import(
     original = await get_batch(session, user_id, batch_id)
     if original is None:
         return None
+    account_id = original.account_id
+    if account_id is None:
+        raise ValueError("Only account-bound statement batches can be retried with retry_import")
     try:
         content = storage.get_object(original.raw_object_key)
     except Exception as exc:  # noqa: BLE001 - storage backends raise different errors
@@ -651,12 +694,17 @@ async def retry_import(
         session,
         storage,
         user_id=user_id,
-        account_id=original.account_id,
+        account_id=account_id,
         file_name=original.file_name,
         content=content,
         parser_name=original.parser_name,
         mapping=mapping,
         retry_of_batch_id=original.id,
+        source_id=original.source_id,
+        dataset_type=original.dataset_type,
+        source_kind=original.source_kind,
+        is_demo=original.is_demo,
+        schema_version=original.schema_version,
     )
 
 
@@ -776,6 +824,11 @@ async def resolve_row_error(
     if resolution == "corrected":
         if corrected_payload is None:
             raise ValueError("corrected_payload is required")
+        account_id = batch.account_id
+        if account_id is None:
+            raise ValueError(
+                "Row errors can only be corrected for account-bound statement batches"
+            )
         transaction_date = date.fromisoformat(str(corrected_payload["transaction_date"]))
         direction = str(corrected_payload["direction"])
         amount = Decimal(str(corrected_payload["amount"]))
@@ -789,7 +842,7 @@ async def resolve_row_error(
         _, fingerprint = await next_free_fingerprint(
             session,
             user_id=user_id,
-            account_id=batch.account_id,
+            account_id=account_id,
             transaction_date=transaction_date,
             amount=amount,
             direction=direction,
@@ -806,7 +859,7 @@ async def resolve_row_error(
         session.add(
             FinancialTransaction(
                 user_id=user_id,
-                account_id=batch.account_id,
+                account_id=account_id,
                 import_batch_id=batch.id,
                 transaction_date=transaction_date,
                 direction=direction,

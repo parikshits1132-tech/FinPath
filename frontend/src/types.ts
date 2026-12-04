@@ -108,26 +108,72 @@ export interface CashFlow {
   by_category: CashFlowCategory[];
 }
 
-export type ImportStatus = "pending" | "processing" | "completed" | "partial_failed" | "failed";
+export type ImportStatus =
+  | "pending"
+  | "processing"
+  | "staged"
+  | "validated"
+  | "completed"
+  | "partial_failed"
+  | "failed"
+  | "cancelled";
 
 export interface ImportBatch {
   id: string;
-  account_id: string;
+  account_id: string | null;
+  source_id: string | null;
+  dataset_type: string;
+  source_kind: string;
+  idempotency_key: string | null;
+  schema_version: string;
+  is_demo: boolean;
   parser_name: string;
   file_name: string;
   file_sha256: string;
   raw_object_key: string;
   parsed_parquet_key: string | null;
+  staging_object_key: string | null;
   file_size_bytes: number;
   status: ImportStatus;
   total_rows: number;
   inserted_rows: number;
   duplicate_rows: number;
   error_rows: number;
+  finalized_rows: number;
+  skipped_rows: number;
   error_summary: Record<string, unknown> | null;
   source_metadata: Record<string, unknown> | null;
   created_at: string;
   completed_at: string | null;
+}
+
+export interface DataSource {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  transport: string;
+  dataset_types: string[];
+  provider_name: string | null;
+  is_enabled: boolean;
+  is_demo: boolean;
+  schema_version: string;
+  config: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MappingProfile {
+  id: string;
+  user_id: string | null;
+  source_id: string | null;
+  dataset_type: string;
+  name: string;
+  mapping: Record<string, unknown>;
+  version: number;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface ImportParser {
@@ -198,6 +244,10 @@ export type ResolutionStatus = "open" | "corrected" | "ignored";
 export interface ImportRowError {
   id: string;
   import_batch_id: string;
+  staging_row_id: string | null;
+  dataset_type: string;
+  severity: "error" | "warning" | "info";
+  rule_code: string | null;
   row_number: number;
   error_code: string;
   error_message: string;

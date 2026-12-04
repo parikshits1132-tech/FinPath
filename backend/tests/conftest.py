@@ -51,6 +51,9 @@ async def reset_test_data() -> AsyncIterator[None]:
             conn.execute(text("DELETE FROM provider_config"))
             conn.execute(text("DELETE FROM investment_instruments"))
             conn.execute(text("DELETE FROM economic_indicators"))
+            # Mapping-profile system templates (user_id IS NULL) survive the
+            # user cascade, so clear them explicitly for isolation.
+            conn.execute(text("DELETE FROM ingestion_mapping_profiles"))
     finally:
         sync_engine.dispose()
         reset_storage_cache()

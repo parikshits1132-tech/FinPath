@@ -44,6 +44,7 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(Text, nullable=False)
     base_currency: Mapped[str] = mapped_column(String(3), nullable=False, server_default="INR")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -52,6 +53,62 @@ class User(Base):
     )
 
     __table_args__ = (CheckConstraint("base_currency = 'INR'", name="ck_users_base_currency_inr"),)
+
+
+class DataSource(Base):
+    """Catalog entry for a data source and the datasets it can provide.
+
+    Sources are reference data: bank/broker statement templates, API providers,
+    historical datasets, and the synthetic demo generator. Secrets never live
+    here; API keys remain in environment variables or a secrets manager.
+    """
+
+    __tablename__ = "data_sources"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    code: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(Text, nullable=False)
+    transport: Mapped[str] = mapped_column(Text, nullable=False)
+    dataset_types: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    provider_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true")
+    )
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    config: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    schema_version: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'1'")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('bank_statement','credit_card','brokerage','mutual_fund',"
+            "'market_data','economic','manual','synthetic')",
+            name="ck_data_sources_category",
+        ),
+        CheckConstraint(
+            "transport IN ('csv','excel','api','json','synthetic')",
+            name="ck_data_sources_transport",
+        ),
+        UniqueConstraint("code", name="uq_data_sources_code"),
+        Index("ix_data_sources_category", "category"),
+        Index("ix_data_sources_provider_name", "provider_name"),
+    )
 
 
 class FinancialAccount(Base):
@@ -179,20 +236,39 @@ class ImportBatch(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    account_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("financial_accounts.id", ondelete="CASCADE"), nullable=False
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("financial_accounts.id", ondelete="CASCADE"), nullable=True
+    )
+    source_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("data_sources.id", ondelete="SET NULL"), nullable=True
+    )
+    dataset_type: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'transactions'")
+    )
+    source_kind: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'file_upload'")
+    )
+    idempotency_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    schema_version: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'1'")
+    )
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
     )
     parser_name: Mapped[str] = mapped_column(Text, nullable=False)
     file_name: Mapped[str] = mapped_column(Text, nullable=False)
     file_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     raw_object_key: Mapped[str] = mapped_column(Text, nullable=False)
     parsed_parquet_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    staging_object_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     file_size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False)
     total_rows: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     inserted_rows: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     duplicate_rows: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     error_rows: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    finalized_rows: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    skipped_rows: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     error_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     source_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -203,12 +279,97 @@ class ImportBatch(Base):
     __table_args__ = (
         CheckConstraint("file_size_bytes > 0", name="ck_import_batches_file_size"),
         CheckConstraint(
-            "status IN ('pending','processing','completed','partial_failed','failed')",
+            "status IN ('pending','processing','staged','validated','completed',"
+            "'partial_failed','failed','cancelled')",
             name="ck_import_batches_status",
+        ),
+        CheckConstraint(
+            "dataset_type IN ('transactions','holdings','assets','liabilities',"
+            "'balances','market_prices','exchange_rates','economic_indicators')",
+            name="ck_import_batches_dataset_type",
+        ),
+        CheckConstraint(
+            "source_kind IN ('file_upload','api','historical_file','synthetic','manual')",
+            name="ck_import_batches_source_kind",
+        ),
+        CheckConstraint(
+            "idempotency_key IS NULL OR source_id IS NOT NULL",
+            name="ck_import_batches_idempotency_source",
         ),
         Index("ix_import_batches_user_sha", "user_id", "file_sha256"),
         Index("ix_import_batches_user_created", "user_id", text("created_at DESC")),
         Index("ix_import_batches_account_created", "account_id", text("created_at DESC")),
+        Index(
+            "ix_import_batches_user_dataset_created",
+            "user_id",
+            "dataset_type",
+            text("created_at DESC"),
+        ),
+        Index(
+            "uq_import_batches_idempotency",
+            "user_id",
+            "source_id",
+            "dataset_type",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
+    )
+
+
+class IngestionStagingRow(Base):
+    """One normalized row held in the staging layer before finalization.
+
+    Staging rows preserve the raw source payload and the canonical normalized
+    payload together. They make preview, validation, replay, and audit possible
+    without re-reading the original file or calling a provider again.
+    """
+
+    __tablename__ = "ingestion_staging_rows"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    batch_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("import_batches.id", ondelete="CASCADE"), nullable=False
+    )
+    row_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    dataset_type: Mapped[str] = mapped_column(Text, nullable=False)
+    raw_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    normalized_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'valid'"))
+    errors: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    target_table: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('valid','invalid','duplicate','committed','skipped')",
+            name="ck_ingestion_staging_rows_status",
+        ),
+        CheckConstraint(
+            "dataset_type IN ('transactions','holdings','assets','liabilities',"
+            "'balances','market_prices','exchange_rates','economic_indicators')",
+            name="ck_ingestion_staging_rows_dataset_type",
+        ),
+        UniqueConstraint("batch_id", "row_number", name="uq_ingestion_staging_batch_row"),
+        Index(
+            "ix_ingestion_staging_user_batch_status",
+            "user_id",
+            "batch_id",
+            "status",
+        ),
+        Index("ix_ingestion_staging_fingerprint", "user_id", "fingerprint"),
     )
 
 
@@ -226,6 +387,16 @@ class ImportRowError(Base):
     import_batch_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("import_batches.id", ondelete="CASCADE"), nullable=False
     )
+    staging_row_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("ingestion_staging_rows.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    dataset_type: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'transactions'")
+    )
+    severity: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'error'"))
+    rule_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     row_number: Mapped[int] = mapped_column(Integer, nullable=False)
     error_code: Mapped[str] = mapped_column(Text, nullable=False)
     error_message: Mapped[str] = mapped_column(Text, nullable=False)
@@ -239,17 +410,89 @@ class ImportRowError(Base):
             "resolution_status IN ('open','corrected','ignored')",
             name="ck_import_row_errors_status",
         ),
+        CheckConstraint(
+            "severity IN ('error','warning','info')",
+            name="ck_import_row_errors_severity",
+        ),
         Index(
             "ix_import_row_errors_batch_status",
             "user_id",
             "import_batch_id",
             "resolution_status",
         ),
+        Index("ix_import_row_errors_staging_row", "staging_row_id"),
         Index(
             "ix_import_row_errors_batch_row",
             "user_id",
             "import_batch_id",
             "row_number",
+        ),
+    )
+
+
+class IngestionMappingProfile(Base):
+    """Reusable column-mapping template for one source and dataset.
+
+    A null ``user_id`` marks a system template visible to every user. User
+    profiles are private and row-level-security scoped.
+    """
+
+    __tablename__ = "ingestion_mapping_profiles"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+    )
+    source_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("data_sources.id", ondelete="CASCADE"), nullable=True
+    )
+    dataset_type: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    mapping: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    is_default: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "dataset_type IN ('transactions','holdings','assets','liabilities',"
+            "'balances','market_prices','exchange_rates','economic_indicators')",
+            name="ck_ingestion_mapping_profiles_dataset_type",
+        ),
+        Index(
+            "uq_ingestion_mapping_profiles_user",
+            "user_id",
+            "source_id",
+            "dataset_type",
+            "name",
+            "version",
+            unique=True,
+            postgresql_where=text("user_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_ingestion_mapping_profiles_system",
+            "source_id",
+            "dataset_type",
+            "name",
+            "version",
+            unique=True,
+            postgresql_where=text("user_id IS NULL"),
+        ),
+        Index(
+            "ix_ingestion_mapping_profiles_lookup",
+            "source_id",
+            "dataset_type",
         ),
     )
 

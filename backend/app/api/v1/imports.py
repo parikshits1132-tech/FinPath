@@ -24,6 +24,11 @@ from app.schemas.imports import (
     ResolveImportErrorRequest,
 )
 from app.services import imports as import_service
+from app.services.ingestion import IngestionPipeline, IngestionRequest, UnknownSourceError
+from app.services.ingestion.mapping_profiles import (
+    MappingProfileForbiddenError,
+    MappingProfileNotFoundError,
+)
 from app.services.storage import get_storage
 
 router = APIRouter(prefix="/imports", tags=["imports"])
@@ -71,26 +76,43 @@ async def preview_statement(
     file: Annotated[UploadFile, File()],
     parser_name: Annotated[str, Form()] = "bank_csv",
     mapping: Annotated[str | None, Form()] = None,
+    mapping_profile_id: Annotated[UUID | None, Form()] = None,
     row_limit: Annotated[int, Query(ge=1, le=500)] = import_service.PREVIEW_ROW_LIMIT,
 ) -> dict[str, object]:
     """Parse a statement and report ready/duplicate/error rows without writing."""
     content = await _read_upload(file)
     column_mapping = _mapping_or_400(mapping)
+    request = IngestionRequest(
+        user_id=current_user.id,
+        dataset_type="transactions",
+        account_id=account_id,
+        file_name=file.filename or "statement.csv",
+        content=content,
+        parser_name=parser_name,
+        mapping=column_mapping.to_dict(),
+        mapping_profile_id=mapping_profile_id,
+        row_limit=row_limit,
+        source_kind="file_upload",
+        auto_idempotency=False,
+    )
     try:
-        return await import_service.preview_import(
-            session,
-            user_id=current_user.id,
-            account_id=account_id,
-            file_name=file.filename or "statement.csv",
-            content=content,
-            parser_name=parser_name,
-            mapping=column_mapping,
-            row_limit=row_limit,
-        )
+        preview = await IngestionPipeline(session, get_storage()).preview(request)
+    except MappingProfileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Mapping profile not found"
+        ) from exc
+    except MappingProfileForbiddenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
     except import_service.UnknownParserError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unknown parser: {parser_name}",
+        ) from exc
+    except UnknownSourceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
     except MappingError as exc:
         raise HTTPException(
@@ -111,6 +133,7 @@ async def preview_statement(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Account '{exc}' is inactive; reactivate it before importing",
         ) from exc
+    return preview.details
 
 
 @router.post("", response_model=ImportBatchRead, status_code=status.HTTP_201_CREATED)
@@ -121,26 +144,42 @@ async def upload_statement(
     file: Annotated[UploadFile, File()],
     parser_name: Annotated[str, Form()] = "bank_csv",
     mapping: Annotated[str | None, Form()] = None,
+    mapping_profile_id: Annotated[UUID | None, Form()] = None,
 ) -> ImportBatch:
     """Upload a bank statement, archive it, parse rows, and deduplicate transactions."""
     content = await _read_upload(file)
     column_mapping = _mapping_or_400(mapping)
+    request = IngestionRequest(
+        user_id=current_user.id,
+        dataset_type="transactions",
+        account_id=account_id,
+        file_name=file.filename or "statement.csv",
+        content=content,
+        parser_name=parser_name,
+        mapping=column_mapping.to_dict(),
+        mapping_profile_id=mapping_profile_id,
+        source_kind="file_upload",
+        auto_idempotency=False,
+    )
 
     try:
-        return await import_service.process_import(
-            session,
-            get_storage(),
-            user_id=current_user.id,
-            account_id=account_id,
-            file_name=file.filename or "statement.csv",
-            content=content,
-            parser_name=parser_name,
-            mapping=column_mapping,
-        )
+        result = await IngestionPipeline(session, get_storage()).process(request)
+    except MappingProfileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Mapping profile not found"
+        ) from exc
+    except MappingProfileForbiddenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
     except import_service.UnknownParserError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unknown parser: {parser_name}",
+        ) from exc
+    except UnknownSourceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
     except MappingError as exc:
         raise HTTPException(
@@ -156,6 +195,7 @@ async def upload_statement(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Account '{exc}' is inactive; reactivate it before importing",
         ) from exc
+    return result.batch
 
 
 @router.get("", response_model=list[ImportBatchRead])
