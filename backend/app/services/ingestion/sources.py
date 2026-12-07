@@ -17,6 +17,9 @@ PARSER_SOURCE_CODES: dict[str, str] = {
     "excel": "excel",
     "broker_holdings": "broker_holdings",
     "mutual_fund_holdings": "mutual_fund_holdings",
+    "assets_csv": "assets_csv",
+    "liabilities_csv": "liabilities_csv",
+    "balances_csv": "balances_csv",
 }
 
 

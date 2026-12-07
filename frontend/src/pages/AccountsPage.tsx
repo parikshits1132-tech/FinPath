@@ -9,6 +9,7 @@ import { z } from "zod";
 import { ApiError, api } from "../api";
 import { ConfirmationDialog } from "../components/shared/confirmation-dialog";
 import { PageHeader } from "../components/shared/page-header";
+import { RecordImportCard } from "../components/shared/record-import";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import {
@@ -76,6 +77,8 @@ export default function AccountsPage() {
     account: Account;
     message: string;
   } | null>(null);
+  const [shiftAcknowledged, setShiftAcknowledged] = useState(false);
+  const [shiftError, setShiftError] = useState<string | null>(null);
 
   const accountsQuery = useQuery({
     queryKey: ["accounts", "all"],
@@ -86,11 +89,21 @@ export default function AccountsPage() {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors },
   } = useForm<AccountForm>({
     resolver: zodResolver(accountSchema),
     defaultValues: emptyForm,
   });
+
+  // The API rejects opening-balance shifts unless they are confirmed, so the
+  // form asks for that confirmation before the request is ever sent.
+  const watchedOpeningBalance = watch("opening_balance");
+  const watchedOpeningDate = watch("opening_balance_date");
+  const openingShifted =
+    editing !== null &&
+    (watchedOpeningBalance !== editing.opening_balance ||
+      watchedOpeningDate !== editing.opening_balance_date);
 
   function invalidateAccounts() {
     for (const key of [["accounts"], ["net-worth"], ["analytics"], ["insights"]]) {
@@ -100,6 +113,10 @@ export default function AccountsPage() {
 
   const saveMutation = useMutation({
     mutationFn: (values: AccountForm) => {
+      const shifted =
+        editing !== null &&
+        (values.opening_balance !== editing.opening_balance ||
+          values.opening_balance_date !== editing.opening_balance_date);
       const payload = {
         name: values.name.trim(),
         account_type: values.account_type,
@@ -107,6 +124,7 @@ export default function AccountsPage() {
         masked_account_number: values.masked_account_number?.trim() || null,
         opening_balance: values.opening_balance,
         opening_balance_date: values.opening_balance_date,
+        ...(shifted ? { confirm_opening_balance: true } : {}),
       };
       return editing
         ? api.patch<Account>(`/accounts/${editing.id}`, payload)
@@ -158,12 +176,16 @@ export default function AccountsPage() {
 
   function openCreate() {
     setEditing(null);
+    setShiftAcknowledged(false);
+    setShiftError(null);
     reset({ ...emptyForm, opening_balance_date: today() });
     setFormOpen(true);
   }
 
   function openEdit(account: Account) {
     setEditing(account);
+    setShiftAcknowledged(false);
+    setShiftError(null);
     reset({
       name: account.name,
       account_type: account.account_type,
@@ -329,6 +351,13 @@ export default function AccountsPage() {
               ))}
             </section>
           )}
+
+          <RecordImportCard
+            dataset="balances"
+            title="Import opening balances"
+            description="Create accounts from a CSV or Excel list of opening balances. New accounts need an account type; rows that would change an existing account's opening balance are blocked until you confirm them. Nothing else about the account is touched."
+            columns="Account Name, Account Type, Institution, Opening Balance, Opening Balance Date"
+          />
         </>
       )}
 
@@ -336,11 +365,25 @@ export default function AccountsPage() {
         open={formOpen}
         onOpenChange={(open) => {
           setFormOpen(open);
-          if (!open) setEditing(null);
+          if (!open) {
+            setEditing(null);
+            setShiftAcknowledged(false);
+            setShiftError(null);
+          }
         }}
       >
         <DialogContent>
-          <form onSubmit={handleSubmit((values) => saveMutation.mutate(values))} noValidate>
+          <form
+            onSubmit={handleSubmit((values) => {
+              if (openingShifted && !shiftAcknowledged) {
+                setShiftError("Confirm the opening-balance change before saving.");
+                return;
+              }
+              setShiftError(null);
+              saveMutation.mutate(values);
+            })}
+            noValidate
+          >
             <DialogHeader>
               <DialogTitle>{editing ? "Edit account" : "New account"}</DialogTitle>
               <DialogDescription>
@@ -400,6 +443,29 @@ export default function AccountsPage() {
               >
                 <Input id="account-opening-date" type="date" {...register("opening_balance_date")} />
               </FormField>
+
+              {openingShifted && (
+                <div className="ui-span-2">
+                  <label className="ui-check">
+                    <input
+                      type="checkbox"
+                      checked={shiftAcknowledged}
+                      onChange={(event) => {
+                        setShiftAcknowledged(event.target.checked);
+                        if (event.target.checked) setShiftError(null);
+                      }}
+                    />
+                    <span>
+                      I understand this rewrites every derived balance shown for this account.
+                    </span>
+                  </label>
+                  {shiftError && (
+                    <p className="ui-form-error" role="alert">
+                      {shiftError}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             <DialogFooter>

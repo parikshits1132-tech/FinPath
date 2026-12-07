@@ -140,3 +140,43 @@ class HoldingsPreviewRead(BaseModel):
     errors: list[ImportPreviewError]
     warnings: list[str]
     detected_columns: dict[str, str | None]
+
+
+RecordAction = Literal["create", "update", "no_change"]
+
+
+class RecordPreviewRow(BaseModel):
+    """One parsed asset/liability/balance row and what confirming would do."""
+
+    row_number: int
+    action: RecordAction
+    label: str
+    fields: dict[str, str | None]
+    current: dict[str, str | None] | None = None
+    #: True when applying the row would shift an existing account's opening
+    #: balance; the import must be confirmed with ``confirm_opening_balance``.
+    requires_confirmation: bool = False
+
+
+class RecordsPreviewRead(BaseModel):
+    """Dry-run for an assets, liabilities, or balances file; nothing is written."""
+
+    file_name: str
+    file_sha256: str
+    file_size_bytes: int
+    parser_name: str
+    source_code: str | None
+    dataset_type: DatasetType
+    total_rows: int
+    ready_rows: int
+    create_rows: int
+    update_rows: int
+    no_change_rows: int
+    error_rows: int
+    #: Rows that change an existing account's opening balance and need
+    #: ``confirm_opening_balance`` on upload.
+    confirmation_required_rows: int
+    rows: list[RecordPreviewRow]
+    errors: list[ImportPreviewError]
+    warnings: list[str]
+    detected_columns: dict[str, str | None]

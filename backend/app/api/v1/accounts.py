@@ -74,6 +74,14 @@ async def update_account(
             status_code=status.HTTP_409_CONFLICT,
             detail="An active account with the same name and institution already exists",
         ) from exc
+    except account_service.OpeningBalanceConfirmationRequiredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Changing the opening balance rewrites this account's derived "
+                "balance. Send confirm_opening_balance=true to apply the change."
+            ),
+        ) from exc
     if account is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
     return account

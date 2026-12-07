@@ -41,6 +41,9 @@ class AccountUpdate(BaseModel):
     )
     opening_balance_date: date | None = None
     is_active: bool | None = None
+    #: Shifting an opening balance rewrites the account's derived balance, so
+    #: it must be confirmed explicitly; without it the update is rejected.
+    confirm_opening_balance: bool = False
 
 
 class AccountRead(BaseModel):

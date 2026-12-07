@@ -654,3 +654,38 @@ export interface HoldingsPreview {
   warnings: string[];
   detected_columns: Record<string, string | null>;
 }
+
+export type RecordAction = "create" | "update" | "no_change";
+
+export type RecordDataset = "assets" | "liabilities" | "balances";
+
+export interface RecordPreviewRow {
+  row_number: number;
+  action: RecordAction;
+  label: string;
+  fields: Record<string, string | null>;
+  current: Record<string, string | null> | null;
+  /** True when applying would shift an existing account's opening balance. */
+  requires_confirmation: boolean;
+}
+
+export interface RecordsPreview {
+  file_name: string;
+  file_sha256: string;
+  file_size_bytes: number;
+  parser_name: string;
+  source_code: string | null;
+  dataset_type: RecordDataset;
+  total_rows: number;
+  ready_rows: number;
+  create_rows: number;
+  update_rows: number;
+  no_change_rows: number;
+  error_rows: number;
+  /** Rows that change an existing account's opening balance and need confirming. */
+  confirmation_required_rows: number;
+  rows: RecordPreviewRow[];
+  errors: ImportPreviewError[];
+  warnings: string[];
+  detected_columns: Record<string, string | null>;
+}

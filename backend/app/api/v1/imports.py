@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
@@ -23,13 +23,24 @@ from app.schemas.imports import (
     ImportRowErrorRead,
     ResolveImportErrorRequest,
 )
-from app.schemas.ingestion import HoldingsPreviewRead
+from app.schemas.ingestion import HoldingsPreviewRead, RecordsPreviewRead
 from app.services import imports as import_service
-from app.services.ingestion import IngestionPipeline, IngestionRequest, UnknownSourceError
+from app.services.ingestion import (
+    IngestionPipeline,
+    IngestionRequest,
+    PreviewResult,
+    ProcessResult,
+    UnknownSourceError,
+)
+from app.services.ingestion.base import DatasetType
 from app.services.ingestion.handlers.holdings import (
     DEFAULT_HOLDINGS_PARSER,
     HOLDINGS_PARSERS,
     UnknownHoldingsParserError,
+)
+from app.services.ingestion.handlers.records import (
+    RECORD_PARSERS,
+    UnknownRecordParserError,
 )
 from app.services.ingestion.mapping_profiles import (
     MappingProfileForbiddenError,
@@ -280,6 +291,169 @@ async def upload_holdings(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     return result.batch
+
+
+async def _run_record_import(
+    session: AsyncSession,
+    current_user: User,
+    *,
+    dataset_type: DatasetType,
+    file: UploadFile,
+    parser_name: str,
+    preview_only: bool,
+    confirm_opening_balance: bool = False,
+) -> PreviewResult | ProcessResult:
+    """Preview or finalize one assets/liabilities/balances record file."""
+    content = await _read_upload(file)
+    default_parser = RECORD_PARSERS[dataset_type]
+    request = IngestionRequest(
+        user_id=current_user.id,
+        dataset_type=dataset_type,
+        file_name=file.filename or f"{dataset_type}.csv",
+        content=content,
+        parser_name=parser_name,
+        source_kind="file_upload",
+        auto_idempotency=False,
+        metadata=(
+            {"confirm_opening_balance": True} if confirm_opening_balance else {}
+        ),
+    )
+    pipeline = IngestionPipeline(session, get_storage())
+    try:
+        if preview_only:
+            return await pipeline.preview(request)
+        return await pipeline.process(request)
+    except UnknownRecordParserError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown parser: {parser_name}. Use {default_parser!r}.",
+        ) from exc
+    except UnknownSourceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+    except UnsupportedStatementError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post("/assets/preview", response_model=RecordsPreviewRead)
+async def preview_assets(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    file: Annotated[UploadFile, File()],
+    parser_name: Annotated[str, Form()] = RECORD_PARSERS["assets"],
+) -> dict[str, object]:
+    """Classify asset rows as create, update, or no-change without writing."""
+    result = await _run_record_import(
+        session,
+        current_user,
+        dataset_type="assets",
+        file=file,
+        parser_name=parser_name,
+        preview_only=True,
+    )
+    return cast(PreviewResult, result).details
+
+
+@router.post("/assets", response_model=ImportBatchRead, status_code=status.HTTP_201_CREATED)
+async def upload_assets(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    file: Annotated[UploadFile, File()],
+    parser_name: Annotated[str, Form()] = RECORD_PARSERS["assets"],
+) -> ImportBatch:
+    """Merge a non-market assets file into the portfolio (never deletions)."""
+    result = await _run_record_import(
+        session,
+        current_user,
+        dataset_type="assets",
+        file=file,
+        parser_name=parser_name,
+        preview_only=False,
+    )
+    return cast(ProcessResult, result).batch
+
+
+@router.post("/liabilities/preview", response_model=RecordsPreviewRead)
+async def preview_liabilities(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    file: Annotated[UploadFile, File()],
+    parser_name: Annotated[str, Form()] = RECORD_PARSERS["liabilities"],
+) -> dict[str, object]:
+    """Classify liability rows without writing; credit-card rows are rejected."""
+    result = await _run_record_import(
+        session,
+        current_user,
+        dataset_type="liabilities",
+        file=file,
+        parser_name=parser_name,
+        preview_only=True,
+    )
+    return cast(PreviewResult, result).details
+
+
+@router.post(
+    "/liabilities", response_model=ImportBatchRead, status_code=status.HTTP_201_CREATED
+)
+async def upload_liabilities(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    file: Annotated[UploadFile, File()],
+    parser_name: Annotated[str, Form()] = RECORD_PARSERS["liabilities"],
+) -> ImportBatch:
+    """Merge a term-liabilities file; credit-card rows fail with a clear error."""
+    result = await _run_record_import(
+        session,
+        current_user,
+        dataset_type="liabilities",
+        file=file,
+        parser_name=parser_name,
+        preview_only=False,
+    )
+    return cast(ProcessResult, result).batch
+
+
+@router.post("/balances/preview", response_model=RecordsPreviewRead)
+async def preview_balances(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    file: Annotated[UploadFile, File()],
+    parser_name: Annotated[str, Form()] = RECORD_PARSERS["balances"],
+) -> dict[str, object]:
+    """Classify opening-balance rows and flag rows that shift existing accounts."""
+    result = await _run_record_import(
+        session,
+        current_user,
+        dataset_type="balances",
+        file=file,
+        parser_name=parser_name,
+        preview_only=True,
+    )
+    return cast(PreviewResult, result).details
+
+
+@router.post("/balances", response_model=ImportBatchRead, status_code=status.HTTP_201_CREATED)
+async def upload_balances(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    file: Annotated[UploadFile, File()],
+    confirm_opening_balance: Annotated[bool, Form()] = False,
+    parser_name: Annotated[str, Form()] = RECORD_PARSERS["balances"],
+) -> ImportBatch:
+    """Merge account opening balances; existing balances change only when confirmed."""
+    result = await _run_record_import(
+        session,
+        current_user,
+        dataset_type="balances",
+        file=file,
+        parser_name=parser_name,
+        preview_only=False,
+        confirm_opening_balance=confirm_opening_balance,
+    )
+    return cast(ProcessResult, result).batch
 
 
 @router.get("", response_model=list[ImportBatchRead])

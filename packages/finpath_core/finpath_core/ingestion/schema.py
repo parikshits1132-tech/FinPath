@@ -219,6 +219,78 @@ class HoldingParseResult:
     warnings: list[str] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class AssetRecord:
+    """One non-market asset row extracted from a CSV or Excel sheet."""
+
+    row_number: int
+    name: str
+    asset_class: str
+    current_value: Decimal
+    valuation_date: date
+    currency: str = "INR"
+    notes: str | None = None
+
+
+@dataclass(frozen=True)
+class AssetParseResult:
+    """Outcome of parsing an asset records file."""
+
+    total_rows: int
+    records: list[AssetRecord] = field(default_factory=list)
+    errors: list[Any] = field(default_factory=list)
+    detected_columns: dict[str, str | None] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class LiabilityRecord:
+    """One term-liability row extracted from a CSV or Excel sheet."""
+
+    row_number: int
+    name: str
+    liability_type: str
+    principal_outstanding: Decimal
+    as_of_date: date
+    interest_rate_annual: Decimal | None = None
+    emi_amount: Decimal | None = None
+    currency: str = "INR"
+
+
+@dataclass(frozen=True)
+class LiabilityParseResult:
+    """Outcome of parsing a liability records file."""
+
+    total_rows: int
+    records: list[LiabilityRecord] = field(default_factory=list)
+    errors: list[Any] = field(default_factory=list)
+    detected_columns: dict[str, str | None] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class BalanceRecord:
+    """One account opening-balance row extracted from a CSV or Excel sheet."""
+
+    row_number: int
+    account_name: str
+    opening_balance: Decimal
+    opening_balance_date: date
+    account_type: str = ""
+    institution_name: str | None = None
+
+
+@dataclass(frozen=True)
+class BalanceParseResult:
+    """Outcome of parsing an account balances file."""
+
+    total_rows: int
+    records: list[BalanceRecord] = field(default_factory=list)
+    errors: list[Any] = field(default_factory=list)
+    detected_columns: dict[str, str | None] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+
+
 def normalise_header(value: str) -> str:
     """Normalise a header for case/spacing/punctuation-insensitive matching."""
     import re
@@ -246,9 +318,15 @@ def resolve_mapping_headers(
 __all__ = [
     "CANONICAL_FIELDS",
     "MONEY_TOLERANCE",
+    "AssetParseResult",
+    "AssetRecord",
+    "BalanceParseResult",
+    "BalanceRecord",
     "ColumnMapping",
     "HoldingParseResult",
     "HoldingRecord",
+    "LiabilityParseResult",
+    "LiabilityRecord",
     "MappingError",
     "REQUIRED_FIELDS",
     "StatementReconciliation",

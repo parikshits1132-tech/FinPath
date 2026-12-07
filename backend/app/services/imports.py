@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from finpath_core.fingerprint import (
@@ -673,13 +673,36 @@ async def retry_import(
     original = await get_batch(session, user_id, batch_id)
     if original is None:
         return None
-    account_id = original.account_id
-    if account_id is None:
-        raise ValueError("Only account-bound statement batches can be retried with retry_import")
     try:
         content = storage.get_object(original.raw_object_key)
     except Exception as exc:  # noqa: BLE001 - storage backends raise different errors
         raise RawObjectMissingError(original.raw_object_key) from exc
+
+    account_id = original.account_id
+    if account_id is None:
+        # Holdings, assets, liabilities, and balances batches are not bound to
+        # an account; reprocess them through the generic pipeline instead of
+        # the account-scoped statement importer. The imports are local because
+        # the ingestion pipeline imports this module at load time.
+        from app.services.ingestion import IngestionPipeline, IngestionRequest
+        from app.services.ingestion.base import DatasetType, SourceKind
+
+        result = await IngestionPipeline(session, storage).process(
+            IngestionRequest(
+                user_id=user_id,
+                dataset_type=cast(DatasetType, original.dataset_type),
+                file_name=original.file_name,
+                content=content,
+                parser_name=original.parser_name,
+                source_id=original.source_id,
+                source_kind=cast(SourceKind, original.source_kind),
+                is_demo=original.is_demo,
+                schema_version=original.schema_version,
+                auto_idempotency=False,
+                metadata={"retry_of_batch_id": str(original.id)},
+            )
+        )
+        return result.batch
 
     metadata = original.source_metadata or {}
     mapping_payload = metadata.get("column_mapping")

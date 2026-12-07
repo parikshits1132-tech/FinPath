@@ -84,7 +84,11 @@ async def test_account_crud_and_derived_balance(client: AsyncClient) -> None:
     patched = await client.patch(
         f"/api/v1/accounts/{account_id}",
         headers=headers,
-        json={"opening_balance": "20000.0000", "name": "HDFC Primary Savings"},
+        json={
+            "opening_balance": "20000.0000",
+            "name": "HDFC Primary Savings",
+            "confirm_opening_balance": True,
+        },
     )
     assert patched.status_code == 200
     assert patched.json()["name"] == "HDFC Primary Savings"
