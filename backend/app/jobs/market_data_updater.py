@@ -29,10 +29,7 @@ from app.db.models import (
     MarketDataRefreshRun,
 )
 from app.services.market_data.providers.base import MarketDataQuote, ProviderError
-from app.services.market_data.services.market_data_service import (
-    PRICE_PROVIDERS,
-    MarketDataService,
-)
+from app.services.market_data.services.market_data_service import MarketDataService
 
 logger = logging.getLogger("finpath.market_data.job")
 AssetTypeLiteral = Literal["equity", "etf", "crypto", "forex"]
@@ -359,11 +356,6 @@ class MarketDataUpdater:
             )
         ).scalars().all()
         for instrument in holdings:
-            # Instruments with no price feed (for example mutual-fund scheme
-            # codes) are deliberately excluded: refreshing them would report a
-            # failure on every run for data no provider can supply.
-            if instrument.provider not in PRICE_PROVIDERS:
-                continue
             key = (instrument.symbol, instrument.asset_type, instrument.provider)
             if key in seen:
                 continue
@@ -371,7 +363,7 @@ class MarketDataUpdater:
             targets.append(
                 RefreshTarget(
                     symbol=instrument.symbol,
-                    asset_type=instrument.asset_type,  # type: ignore[arg-type]
+                       asset_type=instrument.asset_type,  # type: ignore[arg-type]
                     provider=instrument.provider,
                     provider_asset_id=instrument.provider_asset_id,
                     quote_currency=instrument.quote_currency,
