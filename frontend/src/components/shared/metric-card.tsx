@@ -1,9 +1,10 @@
+import { animate, useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
-import { formatPercent } from "../../lib/format";
+import { formatMoney, formatPercent } from "../../lib/format";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 /**
@@ -67,21 +68,54 @@ export function CurrencyDisplay({
   value,
   compact = false,
   signed = false,
+  animateChanges = false,
   className,
 }: {
   value: string | number;
   compact?: boolean;
   signed?: boolean;
+  animateChanges?: boolean;
   className?: string;
 }) {
   const numeric = typeof value === "number" ? value : Number(value);
-  const formatted = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    notation: compact ? "compact" : "standard",
-    maximumFractionDigits: compact ? 1 : 2,
-    minimumFractionDigits: compact ? 0 : 2,
-  }).format(numeric);
+  const reducedMotion = useReducedMotion();
+  const prevRef = useRef<number>(numeric);
+  const [displayed, setDisplayed] = useState<number>(numeric);
+
+  useEffect(() => {
+    if (!animateChanges || reducedMotion || Number.isNaN(numeric) || Number.isNaN(prevRef.current)) {
+      prevRef.current = numeric;
+      setDisplayed(numeric);
+      return;
+    }
+    if (prevRef.current === numeric) {
+      setDisplayed(numeric);
+      return;
+    }
+    const from = prevRef.current;
+    prevRef.current = numeric;
+    const controls = animate(from, numeric, {
+      duration: 0.36,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (latest) => setDisplayed(latest),
+      onComplete: () => setDisplayed(numeric),
+    });
+    return () => controls.stop();
+  }, [numeric, animateChanges, reducedMotion]);
+
+  if (Number.isNaN(numeric)) {
+    return <span className={cn("ui-currency", className)}>—</span>;
+  }
+
+  const formatted = compact
+    ? new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        notation: "compact",
+        maximumFractionDigits: 1,
+      }).format(displayed)
+    : formatMoney(displayed);
+
   return (
     <span
       className={cn(
@@ -119,7 +153,7 @@ export function MetricCard({
   changeLabel?: string;
   /** Treat a rise as bad (e.g. expenses) so the indicator colour stays honest. */
   invertChange?: boolean;
-  tone?: "default" | "positive" | "negative";
+  tone?: "default" | "positive" | "negative" | "warning" | "ai";
   footer?: ReactNode;
   className?: string;
 }) {

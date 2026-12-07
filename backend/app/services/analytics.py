@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -19,6 +19,7 @@ from app.schemas.analytics import (
     CashFlowPoint,
     CashFlowSeries,
 )
+from app.services import investments as investment_service
 from app.services import networth as networth_service
 from app.services import transactions as transaction_service
 
@@ -158,7 +159,12 @@ async def allocation(
     liabilities = await _latest_liabilities_by_type(session, user_id, as_of)
     assets_total = quantize_inr(sum(assets.values(), Decimal("0")))
     liabilities_total = quantize_inr(sum(liabilities.values(), Decimal("0")))
-    investments_total = quantize_inr(Decimal("0"))
+    investment_valuation = await investment_service.value_portfolio(
+        session,
+        user_id,
+        as_of=datetime.combine(as_of, time.max, tzinfo=UTC),
+    )
+    investments_total = quantize_inr(investment_valuation.market_value_inr or Decimal("0"))
 
     total_assets = quantize_inr(cash + assets_total + investments_total)
     total_liabilities = quantize_inr(debt + liabilities_total)
@@ -180,6 +186,14 @@ async def allocation(
                 label=ASSET_CLASS_LABELS.get(asset_class, asset_class),
                 amount=amount,
                 percent=_percent(amount, total_assets),
+            )
+        )
+    if investments_total > 0:
+        asset_slices.append(
+            AllocationSlice(
+                label="Investments",
+                amount=investments_total,
+                percent=_percent(investments_total, total_assets),
             )
         )
 
@@ -205,6 +219,22 @@ async def allocation(
             )
         )
 
+    investment_note = (
+        "Investment holdings are valued at the latest stored market price on or "
+        "before the period end and converted to INR with stored FX rates. "
+        "Unpriced holdings are excluded from the total, never treated as zero."
+    )
+    if investment_valuation.coverage.unpriced_holdings:
+        investment_note += (
+            f" {investment_valuation.coverage.unpriced_holdings} holding(s) are "
+            "currently unpriced."
+        )
+    if investment_valuation.coverage.fx_unavailable_holdings:
+        investment_note += (
+            f" {investment_valuation.coverage.fx_unavailable_holdings} priced "
+            "holding(s) have no stored FX rate."
+        )
+
     return AllocationRead(
         as_of=as_of,
         accounts_cash_total=cash,
@@ -217,4 +247,5 @@ async def allocation(
         net_worth=quantize_inr(total_assets - total_liabilities),
         asset_allocation=asset_slices,
         liability_allocation=liability_slices,
+        investments_note=investment_note,
     )

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import UUID
 
@@ -42,6 +43,17 @@ async def reset_test_data() -> AsyncIterator[None]:
         with sync_engine.begin() as conn:
             conn.execute(text("DELETE FROM users WHERE email LIKE '%@example.com'"))
             conn.execute(text("DELETE FROM transaction_categories WHERE is_system = false"))
+            # Global (non user-scoped) market data tables are not cleaned by the
+            # user cascade, so clear them explicitly to keep tests isolated.
+            conn.execute(text("DELETE FROM historical_market_prices"))
+            conn.execute(text("DELETE FROM market_prices"))
+            conn.execute(text("DELETE FROM exchange_rates"))
+            conn.execute(text("DELETE FROM provider_config"))
+            conn.execute(text("DELETE FROM investment_instruments"))
+            conn.execute(text("DELETE FROM economic_indicators"))
+            # Mapping-profile system templates (user_id IS NULL) survive the
+            # user cascade, so clear them explicitly for isolation.
+            conn.execute(text("DELETE FROM ingestion_mapping_profiles"))
     finally:
         sync_engine.dispose()
         reset_storage_cache()
@@ -75,6 +87,7 @@ async def register_and_login(
     return user_id, {"Authorization": f"Bearer {access_token}"}
 
 
+@asynccontextmanager
 async def open_rls_session(user_id: UUID | None) -> AsyncIterator[AsyncSession]:
     """Yield a finpath_app session optionally scoped to user_id."""
     factory = get_session_factory()

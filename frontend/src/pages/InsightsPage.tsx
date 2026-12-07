@@ -184,10 +184,13 @@ export default function InsightsPage() {
             </Card>
 
             <div className="ui-span-4 ui-stack">
-              <Card>
+              <Card className="ui-card-ai">
                 <CardHeader>
                   <div>
-                    <CardTitle>Ask FinPath</CardTitle>
+                    <div className="ui-inline-icon">
+                      <CardTitle>Ask FinPath</CardTitle>
+                      <Badge variant="ai">AI</Badge>
+                    </div>
                     <p className="ui-card-description">Grounded natural-language answers</p>
                   </div>
                   <Bot size={18} aria-hidden="true" className="ui-muted-icon" />

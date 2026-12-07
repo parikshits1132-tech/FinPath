@@ -11,12 +11,15 @@ from __future__ import annotations
 import csv
 import io
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from finpath_core.fingerprint import clean_description
-from finpath_core.types import quantize_inr
+from finpath_core.ingestion.schema import ColumnMapping, resolve_mapping_headers
+from finpath_core.types import INR, quantize_inr
 
 
 class UnsupportedStatementError(ValueError):
@@ -34,6 +37,8 @@ class ParsedTransaction:
     description_raw: str
     description_clean: str
     reference_number: str | None
+    balance_after: Decimal | None = None
+    currency: str = INR
 
 
 @dataclass(frozen=True)
@@ -57,6 +62,10 @@ class ParseResult:
     delimiter: str = ","
     header_line_number: int = 1
     warnings: list[str] = field(default_factory=list)
+    headers: list[str] = field(default_factory=list)
+    currency: str = INR
+    statement_opening_balance: Decimal | None = None
+    statement_closing_balance: Decimal | None = None
 
 
 COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
@@ -78,6 +87,9 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "details",
         "transaction details",
         "transaction description",
+        "merchant",
+        "merchant name",
+        "merchant details",
     ),
     "debit": (
         "debit",
@@ -90,6 +102,9 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "withdrawal amt inr",
         "dr",
         "paid out",
+        "purchase",
+        "purchase amount",
+        "spend",
     ),
     "credit": (
         "credit",
@@ -102,6 +117,10 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "deposit amt inr",
         "cr",
         "paid in",
+        "payment",
+        "payment amount",
+        "refund",
+        "refund amount",
     ),
     "amount": (
         "amount",
@@ -132,6 +151,14 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "txn id",
         "utr",
         "utr no",
+    ),
+    "balance": (
+        "balance",
+        "closing balance",
+        "running balance",
+        "available balance",
+        "balance after transaction",
+        "closing bal",
     ),
 }
 
@@ -202,21 +229,32 @@ def _looks_like_header(row: list[str]) -> bool:
     return has_date and has_shape
 
 
-def _find_header_line(lines: list[str], delimiter: str, max_scan: int = 25) -> int | None:
+def _find_header_line(
+    lines: list[str],
+    delimiter: str,
+    mapping: ColumnMapping | None = None,
+    max_scan: int = 25,
+) -> int | None:
     reader = csv.reader(lines, delimiter=delimiter)
+    requested = set()
+    if mapping is not None:
+        requested = {_normalise_header(value) for value in mapping.overrides().values()}
     for index, row in enumerate(reader):
         if index >= max_scan:
             break
+        if requested and requested.issubset({_normalise_header(cell) for cell in row if cell}):
+            return index
         if _looks_like_header(row):
             return index
     return None
 
 
-def _parse_date(raw: str) -> date | None:
+def _parse_date(raw: str, date_format: str | None = None) -> date | None:
     value = raw.strip()
     if not value:
         return None
-    for fmt in _DATE_FORMATS:
+    formats = (date_format,) if date_format else _DATE_FORMATS
+    for fmt in formats:
         try:
             return datetime.strptime(value, fmt).date()
         except ValueError:
@@ -269,22 +307,57 @@ def _cell(row: dict[str, str], detected: dict[str, str | None], key: str) -> str
     return (row.get(header) or "").strip()
 
 
-def parse_bank_csv(data: bytes) -> ParseResult:
-    """Parse a bank statement CSV into canonical transactions and row errors."""
+def parse_bank_csv(
+    data: bytes,
+    *,
+    mapping: ColumnMapping | Mapping[str, Any] | None = None,
+    currency: str = INR,
+    signed_amount_direction: str = "auto",
+) -> ParseResult:
+    """Parse a bank statement CSV into canonical transactions and row errors.
+
+    ``mapping`` optionally overrides column detection with explicit
+    ``canonical field -> source header`` pairs. A mapping that supplies an
+    invalid directive or references a missing header raises a descriptive error
+    before any row is parsed.
+    """
     if not data:
         raise UnsupportedStatementError("The uploaded file is empty")
+
+    if mapping is not None and not isinstance(mapping, ColumnMapping):
+        mapping = ColumnMapping.from_dict(mapping)
+    mapping = mapping or ColumnMapping()
+    currency = currency.strip().upper()
+    if len(currency) != 3:
+        raise UnsupportedStatementError("currency must be a three-letter ISO code")
+    if signed_amount_direction not in ("auto", "positive_debit"):
+        raise UnsupportedStatementError(
+            "signed_amount_direction must be 'auto' or 'positive_debit'"
+        )
 
     text = _decode(data)
     lines = text.splitlines()
     delimiter = _detect_delimiter("\n".join(lines[:5]))
-    header_index = _find_header_line(lines, delimiter)
+    header_index = _find_header_line(lines, delimiter, mapping)
     if header_index is None:
         raise UnsupportedStatementError(
             "Could not find a CSV header containing a date and description/debit/credit columns"
         )
 
     reader = csv.DictReader(io.StringIO("\n".join(lines[header_index:])), delimiter=delimiter)
-    detected = _detect_columns(list(reader.fieldnames or []))
+    headers = [header for header in (reader.fieldnames or []) if header]
+    detected = _detect_columns(headers)
+    if not mapping.is_empty:
+        resolved = resolve_mapping_headers(headers, mapping)
+        detected.update(resolved)
+        # An explicit single-amount mapping must not be overridden by a stray
+        # auto-detected debit/credit pair (and vice versa).
+        if mapping.amount is not None:
+            detected["debit"] = resolved.get("debit")
+            detected["credit"] = resolved.get("credit")
+        if mapping.debit is not None or mapping.credit is not None:
+            detected["amount"] = resolved.get("amount")
+
     if detected["date"] is None:
         raise UnsupportedStatementError("No transaction date column was detected")
     has_split_amounts = detected["debit"] is not None or detected["credit"] is not None
@@ -297,9 +370,25 @@ def parse_bank_csv(data: bytes) -> ParseResult:
     errors: list[RowError] = []
     total_rows = 0
     warnings: list[str] = []
+    opening_balance: Decimal | None = None
+    first_balance: Decimal | None = None
+    first_amount: Decimal | None = None
+    first_direction: str | None = None
+    closing_balance: Decimal | None = None
 
     if detected["debit"] and detected["credit"]:
         warnings.append("Both debit and credit columns detected; preview both for balance.")
+    if detected["balance"] is not None:
+        warnings.append(
+            f"Balance column {detected['balance']!r} detected; statement balances will be reconciled."
+        )
+    if mapping.overrides():
+        warnings.append(
+            "Explicit column mapping applied: "
+            + ", ".join(f"{key}={value!r}" for key, value in mapping.overrides().items())
+        )
+    if mapping.invert_direction:
+        warnings.append("Debit/credit direction was inverted by the import mapping.")
 
     for offset, row in enumerate(reader):
         row_number = header_index + offset + 2
@@ -314,7 +403,7 @@ def parse_bank_csv(data: bytes) -> ParseResult:
         }
 
         raw_date = _cell(row, detected, "date")
-        transaction_date = _parse_date(raw_date)
+        transaction_date = _parse_date(raw_date, mapping.date_format)
         if transaction_date is None:
             errors.append(
                 RowError(
@@ -377,10 +466,20 @@ def parse_bank_csv(data: bytes) -> ParseResult:
             parsed_amount = _parse_amount(amount_raw)
             if parsed_amount is not None:
                 if parsed_amount < 0:
-                    direction, amount = "debit", abs(parsed_amount)
+                    if signed_amount_direction == "positive_debit" and type_hint is None:
+                        # Credit-card exports commonly show spend as positive and
+                        # payments/refunds as negative.
+                        direction, amount = "credit", abs(parsed_amount)
+                    else:
+                        direction, amount = "debit", abs(parsed_amount)
                 elif parsed_amount > 0:
                     amount = parsed_amount
-                    direction = type_hint or _direction_from_hint(amount_hint)
+                    if type_hint is not None:
+                        direction = type_hint
+                    elif signed_amount_direction == "positive_debit":
+                        direction = "debit"
+                    else:
+                        direction = _direction_from_hint(amount_hint)
 
         if direction is None and amount is None:
             errors.append(
@@ -413,6 +512,17 @@ def parse_bank_csv(data: bytes) -> ParseResult:
             )
             continue
 
+        if mapping.invert_direction:
+            direction = "credit" if direction == "debit" else "debit"
+
+        balance_after = _parse_amount(_cell(row, detected, "balance"))
+        if balance_after is not None:
+            if first_balance is None:
+                first_balance = balance_after
+                first_amount = amount
+                first_direction = direction
+            closing_balance = balance_after
+
         transactions.append(
             ParsedTransaction(
                 row_number=row_number,
@@ -422,8 +532,22 @@ def parse_bank_csv(data: bytes) -> ParseResult:
                 description_raw=description_raw,
                 description_clean=clean_description(description_raw),
                 reference_number=reference,
+                balance_after=balance_after,
+                currency=currency,
             )
         )
+
+    # Infer the statement's opening balance only when the first data row carried a
+    # running balance. Credit-card statements use the opposite sign convention, so
+    # callers compare against the closing balance with an explicit sign instead.
+    if (
+        first_balance is not None
+        and first_amount is not None
+        and first_direction is not None
+        and not mapping.invert_direction
+    ):
+        signed_first = first_amount if first_direction == "credit" else -first_amount
+        opening_balance = first_balance - signed_first
 
     return ParseResult(
         total_rows=total_rows,
@@ -433,4 +557,8 @@ def parse_bank_csv(data: bytes) -> ParseResult:
         delimiter=delimiter,
         header_line_number=header_index + 1,
         warnings=warnings,
+        headers=headers,
+        currency=currency,
+        statement_opening_balance=opening_balance,
+        statement_closing_balance=closing_balance,
     )

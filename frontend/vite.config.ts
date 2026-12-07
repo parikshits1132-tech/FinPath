@@ -1,5 +1,6 @@
-import { defineConfig } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
 /**
  * Split large, rarely-changing vendor libraries into their own chunks so a
@@ -23,7 +24,7 @@ function manualChunks(id: string): string | undefined {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [tailwindcss(), react()],
   build: {
     rollupOptions: {
       output: { manualChunks },
@@ -32,6 +33,9 @@ export default defineConfig({
   server: {
     port: 5173,
     host: "0.0.0.0",
+    watch: {
+      usePolling: true,
+    },
     proxy: {
       "/api": {
         target: process.env.VITE_PROXY_TARGET ?? "http://localhost:8000",

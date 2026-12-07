@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowLeftRight, Download, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -81,9 +81,19 @@ export default function TransactionsPage() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const createOpen = searchParams.get("new") === "1";
-  const [filters, setFilters] = useState<Filters>(emptyFilters);
-  const [applied, setApplied] = useState<Filters>(emptyFilters);
+  const initialSearch = searchParams.get("search") ?? "";
+  const [filters, setFilters] = useState<Filters>({ ...emptyFilters, search: initialSearch });
+  const [applied, setApplied] = useState<Filters>({ ...emptyFilters, search: initialSearch });
   const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    const querySearch = searchParams.get("search") ?? "";
+    if (querySearch) {
+      setFilters((prev) => ({ ...prev, search: querySearch }));
+      setApplied((prev) => ({ ...prev, search: querySearch }));
+      setPage(0);
+    }
+  }, [searchParams]);
 
   const accountsQuery = useQuery({
     queryKey: ["accounts", "active"],

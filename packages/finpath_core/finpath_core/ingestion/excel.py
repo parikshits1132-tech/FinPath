@@ -35,8 +35,13 @@ def _cell_text(value: object) -> str:
     return str(value).strip()
 
 
-def parse_statement_excel(data: bytes) -> ParseResult:
-    """Parse the active worksheet of an ``.xlsx`` file into canonical transactions."""
+def sheet_as_csv(data: bytes) -> str:
+    """Convert the active worksheet of an ``.xlsx`` file into CSV text.
+
+    This is the shared Excel front end: statement parsing and the record
+    parsers (assets, liabilities, balances) all read the first sheet through
+    this helper so cell rendering and row handling stay identical.
+    """
     if not data:
         raise UnsupportedStatementError("The uploaded file is empty")
 
@@ -70,4 +75,9 @@ def parse_statement_excel(data: bytes) -> ParseResult:
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerows(rows)
-    return parse_bank_csv(buffer.getvalue().encode("utf-8"))
+    return buffer.getvalue()
+
+
+def parse_statement_excel(data: bytes) -> ParseResult:
+    """Parse the active worksheet of an ``.xlsx`` file into canonical transactions."""
+    return parse_bank_csv(sheet_as_csv(data).encode("utf-8"))

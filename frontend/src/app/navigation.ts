@@ -9,6 +9,7 @@ import {
   Sparkles,
   Target,
   TrendingUp,
+  UploadCloud,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -54,11 +55,13 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     title: "Data",
     items: [
-      { to: "/imports", label: "Import", hint: "CSV & Excel statements", icon: ArrowLeftRight },
+      { to: "/imports", label: "Import", hint: "CSV & Excel statements", icon: UploadCloud },
       { to: "/settings", label: "Settings", hint: "Profile & data", icon: Settings },
     ],
   },
 ];
+
+export const ALL_NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items);
 
 export const ROUTE_TITLES: Record<string, string> = {
   "/dashboard": "Overview",

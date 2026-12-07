@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -17,12 +18,13 @@ import { CashFlowChart } from "../components/charts/cash-flow-chart";
 import { AllocationDonut, SpendingDonut } from "../components/charts/donut-charts";
 import { NetWorthAreaChart } from "../components/charts/net-worth-chart";
 import { ChartCard } from "../components/shared/chart-card";
-import { MetricCard } from "../components/shared/metric-card";
+import { CurrencyDisplay, MetricCard } from "../components/shared/metric-card";
 import { PageHeader } from "../components/shared/page-header";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Progress, Skeleton } from "../components/ui/feedback";
+import { Select } from "../components/ui/input";
 import { EmptyState, ErrorState, MetricSkeleton } from "../components/ui/states";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
@@ -33,6 +35,7 @@ import {
   formatMonthShort,
   formatPercent,
 } from "../lib/format";
+import { staggerGridVariants, staggerItemVariants } from "../lib/motion";
 import type {
   Account,
   Allocation,
@@ -85,12 +88,14 @@ function aggregateByYear(points: CashFlowPoint[]): CashFlowPoint[] {
 function severityVariant(severity: InsightSeverity) {
   if (severity === "warning") return "warning" as const;
   if (severity === "positive") return "success" as const;
-  return "info" as const;
+  return "ai" as const;
 }
 
 export default function DashboardPage() {
   const [month, setMonth] = useState(currentMonth());
   const [view, setView] = useState<PeriodView>("month");
+  const [accountFilter, setAccountFilter] = useState("");
+  const reducedMotion = useReducedMotion();
 
   const seriesQuery = useQuery({
     queryKey: ["analytics", "cash-flow", "dashboard", month],
@@ -102,8 +107,12 @@ export default function DashboardPage() {
     queryFn: () => api.get<CashFlow>(`/cash-flow?month=${month}-01`),
   });
   const transactionsQuery = useQuery({
-    queryKey: ["transactions", "recent"],
-    queryFn: () => api.get<TransactionList>("/transactions?limit=6"),
+    queryKey: ["transactions", "recent", accountFilter],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: "6" });
+      if (accountFilter) params.set("account_id", accountFilter);
+      return api.get<TransactionList>(`/transactions?${params.toString()}`);
+    },
   });
   const accountsQuery = useQuery({
     queryKey: ["accounts"],
@@ -194,6 +203,8 @@ export default function DashboardPage() {
     (category) => category.kind === "expense" && category.transaction_count > 1,
   ).length;
 
+  const accounts = accountsQuery.data ?? [];
+  const selectedAccount = accounts.find((acct) => acct.id === accountFilter) ?? null;
   const recent = transactionsQuery.data?.items ?? [];
   const insights = insightsQuery.data?.insights ?? [];
   const allocation = allocationQuery.data;
@@ -223,6 +234,19 @@ export default function DashboardPage() {
               onChange={(event) => setMonth(event.target.value)}
               aria-label="Reporting month"
             />
+            <Select
+              className="ui-account-filter"
+              value={accountFilter}
+              onChange={(event) => setAccountFilter(event.target.value)}
+              aria-label="Filter recent transactions by account"
+            >
+              <option value="">All accounts</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </Select>
             <Button asChild variant="outline">
               <Link to="/imports">
                 <Upload size={15} aria-hidden="true" />
@@ -251,77 +275,105 @@ export default function DashboardPage() {
         <MetricSkeleton />
       ) : (
         <>
-          <section className="ui-metric-grid" aria-label="Key financial metrics">
-            <MetricCard
-              label="Total net worth"
-              icon={Landmark}
-              value={
-                latest ? (
-                  <span className={Number(latest.net_worth) < 0 ? "ui-currency-negative" : undefined}>
-                    {formatMoney(latest.net_worth)}
-                  </span>
-                ) : (
-                  "—"
-                )
-              }
-              change={netWorthChange}
-              changeLabel={
-                netWorthChange !== null ? "vs previous snapshot" : latest ? "first snapshot" : undefined
-              }
-              hint={
-                latest
-                  ? `Snapshot for ${formatMonth(latest.snapshot_month)}`
-                  : "No snapshot recorded yet"
-              }
-              tooltip="Assets minus liabilities from your latest net-worth snapshot. Credit-card balances count once, as debt."
-            />
-            <MetricCard
-              label={view === "month" ? "Monthly income" : "Yearly income"}
-              icon={ArrowDownToLine}
-              value={currentPoint ? formatMoney(currentPoint.income) : "—"}
-              change={
-                currentPoint
-                  ? percentChange(
-                      Number(currentPoint.income),
-                      previousPoint ? Number(previousPoint.income) : null,
-                    )
-                  : null
-              }
-              changeLabel={previousPoint ? `vs ${view === "month" ? "last month" : "last year"}` : undefined}
-              hint={currentPoint ? "Transfers excluded" : "No income recorded"}
-              tooltip="Credits classified as income. Transfers between your own accounts are excluded."
-            />
-            <MetricCard
-              label={view === "month" ? "Monthly expenses" : "Yearly expenses"}
-              icon={ArrowUpRight}
-              value={currentPoint ? formatMoney(currentPoint.expenses) : "—"}
-              change={
-                currentPoint
-                  ? percentChange(
-                      Number(currentPoint.expenses),
-                      previousPoint ? Number(previousPoint.expenses) : null,
-                    )
-                  : null
-              }
-              changeLabel={previousPoint ? `vs ${view === "month" ? "last month" : "last year"}` : undefined}
-              invertChange
-              hint={currentPoint ? "Transfers excluded" : "No spending recorded"}
-              tooltip="Debits classified as expenses. A rise is treated as negative because it reduces what you keep."
-            />
-            <MetricCard
-              label="Savings rate"
-              icon={PiggyBank}
-              value={currentPoint ? formatPercent(currentPoint.savings_rate) : "—"}
-              change={
-                currentPoint && previousPoint
-                  ? Number((currentPoint.savings_rate - previousPoint.savings_rate).toFixed(2))
-                  : null
-              }
-              changeLabel={previousPoint ? "percentage points" : undefined}
-              hint={currentPoint ? `Net ${formatMoney(currentPoint.net)}` : "Not enough data"}
-              tooltip="Net cash flow divided by income, excluding transfers. Shown as a share of income, not a promise of returns."
-            />
-          </section>
+          <motion.section
+            className="ui-metric-grid"
+            aria-label="Key financial metrics"
+            variants={staggerGridVariants}
+            initial={reducedMotion ? false : "initial"}
+            animate="animate"
+          >
+            <motion.div variants={staggerItemVariants}>
+              <MetricCard
+                label="Total net worth"
+                icon={Landmark}
+                value={
+                  latest ? <CurrencyDisplay value={latest.net_worth} animateChanges /> : "—"
+                }
+                change={netWorthChange}
+                changeLabel={
+                  netWorthChange !== null
+                    ? "vs previous snapshot"
+                    : latest
+                      ? "first snapshot"
+                      : undefined
+                }
+                hint={
+                  latest
+                    ? `Snapshot for ${formatMonth(latest.snapshot_month)}`
+                    : "No snapshot recorded yet"
+                }
+                tooltip="Assets minus liabilities from your latest net-worth snapshot. Credit-card balances count once, as debt."
+              />
+            </motion.div>
+            <motion.div variants={staggerItemVariants}>
+              <MetricCard
+                label={view === "month" ? "Monthly income" : "Yearly income"}
+                icon={ArrowDownToLine}
+                value={
+                  currentPoint ? (
+                    <CurrencyDisplay value={currentPoint.income} animateChanges />
+                  ) : (
+                    "—"
+                  )
+                }
+                change={
+                  currentPoint
+                    ? percentChange(
+                        Number(currentPoint.income),
+                        previousPoint ? Number(previousPoint.income) : null,
+                      )
+                    : null
+                }
+                changeLabel={
+                  previousPoint ? `vs ${view === "month" ? "last month" : "last year"}` : undefined
+                }
+                hint={currentPoint ? "Transfers excluded" : "No income recorded"}
+                tooltip="Credits classified as income. Transfers between your own accounts are excluded."
+              />
+            </motion.div>
+            <motion.div variants={staggerItemVariants}>
+              <MetricCard
+                label={view === "month" ? "Monthly expenses" : "Yearly expenses"}
+                icon={ArrowUpRight}
+                value={
+                  currentPoint ? (
+                    <CurrencyDisplay value={currentPoint.expenses} animateChanges />
+                  ) : (
+                    "—"
+                  )
+                }
+                change={
+                  currentPoint
+                    ? percentChange(
+                        Number(currentPoint.expenses),
+                        previousPoint ? Number(previousPoint.expenses) : null,
+                      )
+                    : null
+                }
+                changeLabel={
+                  previousPoint ? `vs ${view === "month" ? "last month" : "last year"}` : undefined
+                }
+                invertChange
+                hint={currentPoint ? "Transfers excluded" : "No spending recorded"}
+                tooltip="Debits classified as expenses. A rise is treated as negative because it reduces what you keep."
+              />
+            </motion.div>
+            <motion.div variants={staggerItemVariants}>
+              <MetricCard
+                label="Savings rate"
+                icon={PiggyBank}
+                value={currentPoint ? formatPercent(currentPoint.savings_rate) : "—"}
+                change={
+                  currentPoint && previousPoint
+                    ? Number((currentPoint.savings_rate - previousPoint.savings_rate).toFixed(2))
+                    : null
+                }
+                changeLabel={previousPoint ? "percentage points" : undefined}
+                hint={currentPoint ? `Net ${formatMoney(currentPoint.net)}` : "Not enough data"}
+                tooltip="Net cash flow divided by income, excluding transfers. Shown as a share of income, not a promise of returns."
+              />
+            </motion.div>
+          </motion.section>
 
           <div className="ui-dashboard-grid">
             <ChartCard
@@ -332,7 +384,9 @@ export default function DashboardPage() {
                   ? "Income, expenses and net cash flow across the last 12 months."
                   : "Income, expenses and net cash flow by calendar year."
               }
-              actions={<Badge variant="outline">{view === "month" ? "12 months" : "All years"}</Badge>}
+              actions={
+                <Badge variant="outline">{view === "month" ? "12 months" : "All years"}</Badge>
+              }
             >
               {seriesQuery.isLoading ? (
                 <Skeleton className="ui-skeleton-chart" />
@@ -376,7 +430,7 @@ export default function DashboardPage() {
             <ChartCard
               className="ui-span-8"
               title="Net worth trend"
-              description="Forward-only snapshots. Hatched values were backfilled and are estimates."
+              description="Forward-only snapshots. Amber-ring markers indicate backfilled estimates."
               actions={
                 <Button asChild variant="link" size="sm">
                   <Link to="/net-worth">Manage snapshots</Link>
@@ -452,18 +506,21 @@ export default function DashboardPage() {
                     tone={overBudget.length > 0 ? "danger" : "primary"}
                   />
                   <div className="ui-budget-list">
-                    {topBudgets.map((budget) => (
-                      <div className="ui-budget-row" key={budget.id}>
-                        <div className="ui-budget-row-head">
-                          <span>{budget.category_name}</span>
-                          <span>{formatPercent(budget.percent_used)}</span>
+                    {topBudgets.map((budget) => {
+                      const near = !budget.is_over_budget && budget.percent_used >= 80;
+                      return (
+                        <div className="ui-budget-row" key={budget.id}>
+                          <div className="ui-budget-row-head">
+                            <span>{budget.category_name}</span>
+                            <span>{formatPercent(budget.percent_used)}</span>
+                          </div>
+                          <Progress
+                            value={Math.min(100, budget.percent_used)}
+                            tone={budget.is_over_budget ? "danger" : near ? "warning" : "primary"}
+                          />
                         </div>
-                        <Progress
-                          value={Math.min(100, budget.percent_used)}
-                          tone={budget.is_over_budget ? "danger" : "primary"}
-                        />
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -474,8 +531,10 @@ export default function DashboardPage() {
                 <div>
                   <CardTitle>Recent transactions</CardTitle>
                   <p className="ui-card-description">
-                    {accountsQuery.data?.length ?? 0} active accounts · transfers are flagged, never
-                    counted
+                    {selectedAccount
+                      ? `Filtered to ${selectedAccount.name}`
+                      : `${accounts.length} active accounts`}{" "}
+                    · transfers are flagged, never counted
                   </p>
                 </div>
                 <Button asChild variant="link" size="sm">
@@ -488,7 +547,11 @@ export default function DashboardPage() {
                 ) : recent.length === 0 ? (
                   <EmptyState
                     title="No transactions yet"
-                    description="Import a bank statement or add a transaction to get started."
+                    description={
+                      selectedAccount
+                        ? `No recent entries recorded for ${selectedAccount.name}.`
+                        : "Import a bank statement or add a transaction to get started."
+                    }
                     action={
                       <Button asChild size="sm">
                         <Link to="/imports">Import a statement</Link>
@@ -589,13 +652,17 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
 
-            <Card className="ui-span-8">
+            <Card className="ui-span-8 ui-card-ai">
               <CardHeader>
                 <div>
-                  <CardTitle>What stands out</CardTitle>
+                  <div className="ui-inline-icon">
+                    <CardTitle>AI financial insights</CardTitle>
+                    <Badge variant="ai">
+                      <Sparkles size={11} aria-hidden="true" /> Grounded
+                    </Badge>
+                  </div>
                   <p className="ui-card-description">
-                    Rule-based observations computed from your own records. No language model is
-                    called.
+                    Rule-based observations computed from your own records. No numbers are invented.
                   </p>
                 </div>
                 <Button asChild variant="link" size="sm">

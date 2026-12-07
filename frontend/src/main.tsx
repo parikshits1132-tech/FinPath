@@ -5,7 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AppProviders } from "./app/providers";
 import { AuthProvider } from "./auth";
-import "./styles.css";
+import "./styles/tokens.css";
 import "./styles/ui.css";
 
 createRoot(document.getElementById("root")!).render(

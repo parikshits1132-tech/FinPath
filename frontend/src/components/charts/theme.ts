@@ -1,28 +1,33 @@
-/** Shared chart palette so the same semantic colour means the same thing everywhere. */
+/** Official Arctic Blue & financial semantic chart palette. */
 export const CHART_COLORS = {
-  income: "#0f766e",
-  incomeSoft: "#5eead4",
-  expense: "#e11d48",
-  expenseSoft: "#fda4af",
-  net: "#2563eb",
-  neutral: "#94a3b8",
+  navy: "#101B35",
+  primary: "#254B91",
+  accent: "#4D8DF7",
+  soft: "#DCEAFF",
+  income: "#059669",
+  incomeSoft: "#6EE7B7",
+  expense: "#DC2626",
+  expenseSoft: "#FCA5A5",
+  net: "#254B91",
+  neutral: "#8B9AB5",
   positive: "#059669",
-  warning: "#d97706",
-  negative: "#dc2626",
+  warning: "#D97706",
+  negative: "#DC2626",
+  ai: "#6366F1",
 } as const;
 
 export const CATEGORY_COLORS = [
-  "#0f766e",
-  "#0ea5e9",
-  "#6366f1",
-  "#8b5cf6",
-  "#f59e0b",
-  "#ef4444",
-  "#14b8a6",
-  "#84cc16",
-  "#ec4899",
-  "#64748b",
+  "#254B91",
+  "#4D8DF7",
+  "#059669",
+  "#6366F1",
+  "#D97706",
+  "#DC2626",
+  "#0EA5E9",
+  "#10B981",
+  "#8B5CF6",
+  "#64748B",
 ] as const;
 
-export const GRID_STROKE = "#e6ebe7";
-export const AXIS_STROKE = "#8a9a92";
+export const GRID_STROKE = "#E3EAF6";
+export const AXIS_STROKE = "#5B6B88";

@@ -108,25 +108,135 @@ export interface CashFlow {
   by_category: CashFlowCategory[];
 }
 
-export type ImportStatus = "pending" | "processing" | "completed" | "partial_failed" | "failed";
+export type ImportStatus =
+  | "pending"
+  | "processing"
+  | "staged"
+  | "validated"
+  | "completed"
+  | "partial_failed"
+  | "failed"
+  | "cancelled";
 
 export interface ImportBatch {
   id: string;
-  account_id: string;
+  account_id: string | null;
+  source_id: string | null;
+  dataset_type: string;
+  source_kind: string;
+  idempotency_key: string | null;
+  schema_version: string;
+  is_demo: boolean;
   parser_name: string;
   file_name: string;
   file_sha256: string;
   raw_object_key: string;
   parsed_parquet_key: string | null;
+  staging_object_key: string | null;
   file_size_bytes: number;
   status: ImportStatus;
   total_rows: number;
   inserted_rows: number;
   duplicate_rows: number;
   error_rows: number;
+  finalized_rows: number;
+  skipped_rows: number;
   error_summary: Record<string, unknown> | null;
+  source_metadata: Record<string, unknown> | null;
   created_at: string;
   completed_at: string | null;
+}
+
+export interface DataSource {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  transport: string;
+  dataset_types: string[];
+  provider_name: string | null;
+  is_enabled: boolean;
+  is_demo: boolean;
+  schema_version: string;
+  config: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MappingProfile {
+  id: string;
+  user_id: string | null;
+  source_id: string | null;
+  dataset_type: string;
+  name: string;
+  mapping: Record<string, unknown>;
+  version: number;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ImportParser {
+  name: string;
+  statement_type: string;
+  supports_mapping: boolean;
+}
+
+export interface ImportPreviewTransaction {
+  row_number: number;
+  transaction_date: string;
+  direction: "debit" | "credit";
+  amount: Money;
+  currency: string;
+  description_raw: string;
+  description_clean: string;
+  reference_number: string | null;
+  fingerprint: string;
+  status: "ready" | "duplicate";
+}
+
+export interface ImportPreviewError {
+  row_number: number;
+  error_code: string;
+  error_message: string;
+  raw_row: Record<string, unknown>;
+}
+
+export interface ImportReconciliation {
+  ledger_opening_balance: Money;
+  ledger_closing_balance: Money;
+  statement_opening_balance: Money | null;
+  statement_closing_balance: Money | null;
+  statement_net_movement: Money | null;
+  difference: Money | null;
+  is_consistent: boolean | null;
+  balance_sign: number;
+  note: string | null;
+}
+
+export interface ImportPreview {
+  file_name: string;
+  file_sha256: string;
+  file_size_bytes: number;
+  parser_name: string;
+  statement_type: string;
+  account_id: string;
+  currency: string;
+  total_rows: number;
+  ready_rows: number;
+  duplicate_rows: number;
+  error_rows: number;
+  rows: ImportPreviewTransaction[];
+  errors: ImportPreviewError[];
+  detected_columns: Record<string, string | null>;
+  mapping: Record<string, string | boolean>;
+  headers: string[];
+  delimiter: string;
+  header_line_number: number;
+  warnings: string[];
+  reconciliation: ImportReconciliation | null;
+  existing_batch_id: string | null;
+  preview_row_limit: number;
 }
 
 export type ResolutionStatus = "open" | "corrected" | "ignored";
@@ -134,6 +244,10 @@ export type ResolutionStatus = "open" | "corrected" | "ignored";
 export interface ImportRowError {
   id: string;
   import_batch_id: string;
+  staging_row_id: string | null;
+  dataset_type: string;
+  severity: "error" | "warning" | "info";
+  rule_code: string | null;
   row_number: number;
   error_code: string;
   error_message: string;
@@ -315,4 +429,263 @@ export interface Allocation {
   asset_allocation: AllocationSlice[];
   liability_allocation: AllocationSlice[];
   investments_note: string;
+}
+
+export type InvestmentAssetType = "equity" | "etf" | "mutual_fund" | "crypto" | "forex";
+export type PriceStatus = "live" | "stale" | "unavailable" | "fx_unavailable";
+export type RefreshStatus = "running" | "success" | "partial" | "failed" | "skipped";
+
+export interface InvestmentInstrument {
+  id: string;
+  symbol: string;
+  name: string;
+  asset_type: InvestmentAssetType;
+  provider: string;
+  provider_asset_id: string | null;
+  quote_currency: string;
+  isin: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Holding {
+  id: string;
+  instrument_id: string;
+  symbol: string;
+  name: string;
+  asset_type: InvestmentAssetType;
+  provider: string;
+  provider_asset_id: string | null;
+  quote_currency: string;
+  isin: string | null;
+  quantity: string;
+  average_cost_per_unit: string;
+  cost_currency: string;
+  purchased_at: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HoldingValuation {
+  holding_id: string;
+  instrument_id: string;
+  symbol: string;
+  name: string;
+  asset_type: InvestmentAssetType;
+  provider: string;
+  provider_asset_id: string | null;
+  quantity: string;
+  average_cost_per_unit: string;
+  cost_currency: string;
+  market_price: string | null;
+  price_currency: string | null;
+  price_timestamp: string | null;
+  price_retrieved_at: string | null;
+  price_status: PriceStatus;
+  fx_rate: string | null;
+  market_value: string | null;
+  market_value_inr: Money | null;
+  cost_basis: string;
+  cost_basis_inr: Money | null;
+  unrealised_gain_inr: Money | null;
+  unrealised_gain_percent: number | null;
+}
+
+export interface Coverage {
+  total_holdings: number;
+  priced_holdings: number;
+  stale_holdings: number;
+  unpriced_holdings: number;
+  fx_unavailable_holdings: number;
+  priced_percent: number;
+}
+
+export interface PortfolioValuation {
+  as_of: string;
+  reporting_currency: string;
+  holdings: HoldingValuation[];
+  holdings_count: number;
+  market_value_inr: Money | null;
+  cost_basis_inr: Money | null;
+  unrealised_gain_inr: Money | null;
+  unrealised_gain_percent: number | null;
+  coverage: Coverage;
+  is_estimate: boolean;
+  warnings: string[];
+  methodology: string;
+}
+
+export interface InvestmentAllocationItem {
+  key: string;
+  label: string;
+  market_value_inr: Money;
+  percent: number;
+  holdings_count: number;
+}
+
+export interface InvestmentAllocation {
+  as_of: string;
+  reporting_currency: string;
+  total_market_value_inr: Money | null;
+  by_asset_type: InvestmentAllocationItem[];
+  by_holding: InvestmentAllocationItem[];
+  coverage: Coverage;
+  unpriced_symbols: string[];
+  warnings: string[];
+}
+
+export interface PerformancePoint {
+  as_of: string;
+  market_value_inr: Money;
+  covered_holdings: number;
+  total_holdings: number;
+  coverage_percent: number;
+}
+
+export interface InvestmentPerformance {
+  start_date: string | null;
+  end_date: string | null;
+  start_value_inr: Money | null;
+  end_value_inr: Money | null;
+  change_amount_inr: Money | null;
+  change_percent: number | null;
+  cost_basis_inr: Money | null;
+  points: PerformancePoint[];
+  coverage: Coverage;
+  is_estimate: boolean;
+  methodology: string;
+  warnings: string[];
+}
+
+export interface TargetAllocationRead {
+  id: string;
+  asset_type: InvestmentAssetType;
+  target_weight: string;
+  updated_at: string;
+}
+
+export interface RebalanceRow {
+  asset_type: InvestmentAssetType;
+  current_value_inr: Money;
+  current_percent: number;
+  target_percent: number;
+  target_value_inr: Money;
+  drift_percent: number;
+  action: "buy" | "sell" | "hold";
+  amount_inr: Money;
+}
+
+export interface SimulatedTrade {
+  symbol: string;
+  name: string;
+  action: "buy" | "sell";
+  amount_inr: Money;
+  estimated_quantity: string | null;
+  price_status: PriceStatus;
+}
+
+export interface RebalanceSimulation {
+  as_of: string;
+  reporting_currency: string;
+  total_market_value_inr: Money | null;
+  rows: RebalanceRow[];
+  trades: SimulatedTrade[];
+  coverage: Coverage;
+  is_simulation: boolean;
+  warnings: string[];
+  methodology: string;
+}
+
+export interface RefreshResult {
+  run_id: string | null;
+  status: RefreshStatus;
+  total: number;
+  success: number;
+  failed: number;
+  timestamp: string;
+}
+
+export interface RefreshRun {
+  id: string;
+  scope: "manual" | "scheduled";
+  status: RefreshStatus;
+  total: number;
+  success_count: number;
+  failure_count: number;
+  detail: Record<string, unknown>;
+  started_at: string;
+  completed_at: string | null;
+}
+
+export type HoldingAction = "create" | "update" | "no_change";
+
+export interface HoldingPreviewRow {
+  row_number: number;
+  action: HoldingAction;
+  symbol: string;
+  name: string;
+  asset_type: string;
+  provider: string;
+  quantity: string;
+  current_quantity: string | null;
+  average_cost_per_unit: string | null;
+  current_average_cost_per_unit: string | null;
+  market_value: string | null;
+  as_of_date: string | null;
+  isin: string | null;
+  folio: string | null;
+}
+
+export interface HoldingsPreview {
+  file_name: string;
+  file_sha256: string;
+  file_size_bytes: number;
+  parser_name: string;
+  source_code: string | null;
+  total_rows: number;
+  ready_rows: number;
+  create_rows: number;
+  update_rows: number;
+  no_change_rows: number;
+  error_rows: number;
+  rows: HoldingPreviewRow[];
+  errors: ImportPreviewError[];
+  warnings: string[];
+  detected_columns: Record<string, string | null>;
+}
+
+export type RecordAction = "create" | "update" | "no_change";
+
+export type RecordDataset = "assets" | "liabilities" | "balances";
+
+export interface RecordPreviewRow {
+  row_number: number;
+  action: RecordAction;
+  label: string;
+  fields: Record<string, string | null>;
+  current: Record<string, string | null> | null;
+  /** True when applying would shift an existing account's opening balance. */
+  requires_confirmation: boolean;
+}
+
+export interface RecordsPreview {
+  file_name: string;
+  file_sha256: string;
+  file_size_bytes: number;
+  parser_name: string;
+  source_code: string | null;
+  dataset_type: RecordDataset;
+  total_rows: number;
+  ready_rows: number;
+  create_rows: number;
+  update_rows: number;
+  no_change_rows: number;
+  error_rows: number;
+  /** Rows that change an existing account's opening balance and need confirming. */
+  confirmation_required_rows: number;
+  rows: RecordPreviewRow[];
+  errors: ImportPreviewError[];
+  warnings: string[];
+  detected_columns: Record<string, string | null>;
 }

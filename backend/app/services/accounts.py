@@ -26,6 +26,10 @@ class DuplicateAccountError(Exception):
     """Raised when an active account with the same name/institution already exists."""
 
 
+class OpeningBalanceConfirmationRequiredError(Exception):
+    """Raised when a payload changes an opening balance without confirming it."""
+
+
 async def _totals_by_account(
     session: AsyncSession, user_id: UUID
 ) -> dict[UUID, tuple[Decimal, int]]:
@@ -160,6 +164,20 @@ async def update_account(
         return None
 
     changes = payload.model_dump(exclude_unset=True)
+    confirm_opening_balance = bool(changes.pop("confirm_opening_balance", False))
+    opening_balance_touched = (
+        "opening_balance" in changes or "opening_balance_date" in changes
+    )
+    if opening_balance_touched and not confirm_opening_balance:
+        balance_shifts = "opening_balance" in changes and (
+            Decimal(str(changes["opening_balance"])) != account.opening_balance
+        )
+        date_shifts = "opening_balance_date" in changes and (
+            changes["opening_balance_date"] != account.opening_balance_date
+        )
+        if balance_shifts or date_shifts:
+            raise OpeningBalanceConfirmationRequiredError
+
     if "name" in changes and changes["name"] is not None:
         changes["name"] = str(changes["name"]).strip()
     if "institution_name" in changes:

@@ -20,6 +20,7 @@ import { ChartCard } from "../components/shared/chart-card";
 import { ConfirmationDialog } from "../components/shared/confirmation-dialog";
 import { MetricCard } from "../components/shared/metric-card";
 import { PageHeader } from "../components/shared/page-header";
+import { RecordImportCard } from "../components/shared/record-import";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
@@ -484,6 +485,13 @@ export default function PortfolioPage() {
                   />
                 </ChartCard>
               </div>
+
+              <RecordImportCard
+                dataset="assets"
+                title="Import assets"
+                description="Merge a CSV or Excel list of non-market assets. Rows are previewed as create, update, or no-change; nothing is deleted, and a field missing from the file never clears what is stored. Shares, ETFs, and funds belong in Holdings."
+                columns="Name, Asset Class, Current Value, Valuation Date, Notes"
+              />
             </TabsContent>
 
             <TabsContent value="liabilities">
@@ -591,6 +599,13 @@ export default function PortfolioPage() {
                   />
                 </ChartCard>
               </div>
+
+              <RecordImportCard
+                dataset="liabilities"
+                title="Import term liabilities"
+                description="Merge a CSV or Excel list of loans. Credit-card rows are rejected with a clear error — cards live in Accounts so your debt is never counted twice."
+                columns="Name, Type, Principal, Rate, EMI, As Of"
+              />
             </TabsContent>
           </Tabs>
         </>
