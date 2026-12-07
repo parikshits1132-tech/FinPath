@@ -42,8 +42,8 @@ DatasetHandler registry (app/services/ingestion/registry.py)
         │
         ├── TransactionsHandler  (implemented)
         ├── HoldingsHandler      (planned, Phase 4)
-        ├── AssetsHandler        (planned, Phase 5)
-        ├── LiabilitiesHandler   (planned, Phase 5)
+        ├── AssetsHandler        (implemented, Phase 5)
+        ├── LiabilitiesHandler   (implemented, Phase 5)
         ├── MarketPricesHandler  (planned, Phase 6)
         └── EconomicHandler      (planned, Phase 6)
         │
@@ -290,7 +290,7 @@ Raw data is never overwritten by normalization.
 
 ## 10. What is intentionally not implemented yet
 
-- Assets/liabilities/balances handlers (Phase 5).
+- Assets/liabilities/balances handlers (Phase 5, fully implemented).
 - Bulk/historical market-data ingestion and provider quota enforcement
   (Phase 6).
 - Demo loader and reset job (Phase 7).

@@ -34,9 +34,9 @@ separately by the market-data API and must never be inferred from this table.
 | --- | --- | --- |
 | `transactions` | `financial_transactions` | Implemented adapter (Phase 2) |
 | `holdings` | `investment_instruments`, `investment_holdings` | Implemented (Phase 4) |
-| `assets` | `assets` | Planned (Phase 5) |
-| `liabilities` | `liabilities` | Planned (Phase 5) |
-| `balances` | `financial_accounts.opening_balance` | Planned (Phase 5) |
+| `assets` | `assets` | Implemented (Phase 5) |
+| `liabilities` | `liabilities` | Implemented (Phase 5) |
+| `balances` | `financial_accounts.opening_balance` | Implemented (Phase 5) |
 | `market_prices` | `market_prices`, `historical_market_prices` | Existing live service; bulk ingestion planned (Phase 6) |
 | `exchange_rates` | `exchange_rates` | Existing live service; bulk ingestion planned (Phase 6) |
 | `economic_indicators` | `economic_indicators` | Existing RBI service; batch integration planned (Phase 6) |
