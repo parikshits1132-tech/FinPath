@@ -43,6 +43,13 @@ from app.services.market_data.services.price_validation_service import (
 logger = logging.getLogger("finpath.market_data.service")
 AssetTypeLiteral = Literal["equity", "etf", "crypto", "forex"]
 
+#: Providers that can actually return a price for a held instrument. Instruments
+#: bound to anything else (for example ``amfi`` mutual-fund scheme codes) have no
+#: price feed, so refresh skips them instead of reporting a failure each run.
+PRICE_PROVIDERS: frozenset[str] = frozenset(
+    {"alpha_vantage", "coingecko", "frankfurter"}
+)
+
 
 class MarketDataService:
     """Orchestrates market data retrieval, validation, storage, and valuation."""
@@ -86,9 +93,7 @@ class MarketDataService:
         provider_asset_id: str | None = None,
     ) -> MarketDataQuote | None:
         providers_to_try = (
-            [provider_name]
-            if provider_name
-            else ["alpha_vantage", "coingecko", "frankfurter"]
+            [provider_name] if provider_name else sorted(PRICE_PROVIDERS)
         )
 
         for pname in providers_to_try:

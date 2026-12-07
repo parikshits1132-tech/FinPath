@@ -33,7 +33,7 @@ separately by the market-data API and must never be inferred from this table.
 | Dataset type | Canonical destination | Handler status |
 | --- | --- | --- |
 | `transactions` | `financial_transactions` | Implemented adapter (Phase 2) |
-| `holdings` | `investment_instruments`, `investment_holdings` | Planned (Phase 4) |
+| `holdings` | `investment_instruments`, `investment_holdings` | Implemented (Phase 4) |
 | `assets` | `assets` | Planned (Phase 5) |
 | `liabilities` | `liabilities` | Planned (Phase 5) |
 | `balances` | `financial_accounts.opening_balance` | Planned (Phase 5) |
@@ -112,7 +112,7 @@ frontend:
 | Direct bank APIs | Not integrated | No bank has authorized FinPath; do not scrape bank websites or collect real credentials |
 | NSE/BSE real-time licensed data | Not integrated | Public endpoints are not a licence for redistribution; commercial licensing required |
 | Mutual fund NAV history | Not integrated | Candidate for a future documented provider; do not fabricate NAV history |
-| Broker APIs | Not integrated | Holdings CSV parsing exists in core but is not yet wired to the backend |
+| Broker APIs | Not integrated | Broker CSV parsing is wired to the backend via `POST /imports/holdings`; live broker APIs are a Phase 9 candidate |
 
 ## 5. Secret and configuration policy
 

@@ -364,6 +364,7 @@ export default function ImportPage() {
       setMapping({});
       setMappingTouched(false);
       setMappingDirty(false);
+      setMappingProfileId("");
       void queryClient.invalidateQueries({ queryKey: ["imports"] });
       void queryClient.invalidateQueries({ queryKey: ["transactions"] });
       void queryClient.invalidateQueries({ queryKey: ["accounts"] });
@@ -399,6 +400,29 @@ export default function ImportPage() {
     },
   });
 
+  const saveProfileMutation = useMutation({
+    mutationFn: (payload: {
+      source_code: string;
+      dataset_type: string;
+      name: string;
+      mapping: Record<string, string>;
+    }) => api.post<MappingProfile>("/mapping-profiles", payload),
+    onSuccess: (profile) => {
+      setMappingProfileId(profile.id);
+      setProfileName("");
+      void queryClient.invalidateQueries({ queryKey: ["mapping-profiles"] });
+      toast.success("Mapping saved", {
+        description: `“${profile.name}” is available for future statements from this source.`,
+      });
+    },
+    onError: (error) => {
+      toast.error("Could not save mapping", {
+        description:
+          error instanceof Error ? error.message : "Give the mapping a unique name and try again.",
+      });
+    },
+  });
+
   function handleFile(next: File | null) {
     if (next && next.size > MAX_IMPORT_BYTES) {
       toast.error("File is too large", {
@@ -416,6 +440,7 @@ export default function ImportPage() {
     setMapping({});
     setMappingTouched(false);
     setMappingDirty(false);
+    setMappingProfileId("");
     if (!next) return;
     if (/\.(xlsx)$/i.test(next.name)) {
       setParser("excel");
@@ -463,6 +488,41 @@ export default function ImportPage() {
     setMapping({});
     setMappingTouched(false);
     setMappingDirty(true);
+    setMappingProfileId("");
+  }
+
+  function selectProfile(profileId: string) {
+    setMappingProfileId(profileId);
+    const profile = mappingProfiles.find((item) => item.id === profileId);
+    if (!profile) return;
+    setMapping(mappingFromProfile(profile));
+    setMappingTouched(true);
+    // The columns came from a saved template, not this file, so re-parse first.
+    setMappingDirty(true);
+  }
+
+  function saveProfile(event: FormEvent) {
+    event.preventDefault();
+    const name = profileName.trim();
+    if (!name) {
+      toast.error("Name this mapping", {
+        description: "Give the saved mapping a name you will recognise later.",
+      });
+      return;
+    }
+    const payload = buildMappingPayload(mapping);
+    if (Object.keys(payload).length === 0) {
+      toast.error("Nothing to save", {
+        description: "Set the date and description columns before saving a mapping.",
+      });
+      return;
+    }
+    saveProfileMutation.mutate({
+      source_code: parser,
+      dataset_type: "transactions",
+      name,
+      mapping: payload,
+    });
   }
 
   function refreshAfterResolution() {
@@ -851,6 +911,27 @@ export default function ImportPage() {
                     <summary>
                       Column mapping{mappingDirty ? " · preview is stale" : " · auto-detected"}
                     </summary>
+                    <div className="ui-stack">
+                      <FormField
+                        label="Saved mapping"
+                        htmlFor="mapping-profile"
+                        hint="Apply a template you saved before, then re-run the preview."
+                      >
+                        <Select
+                          id="mapping-profile"
+                          value={mappingProfileId}
+                          onChange={(event) => selectProfile(event.target.value)}
+                        >
+                          <option value="">Auto-detect from this file</option>
+                          {mappingProfiles.map((profile) => (
+                            <option key={profile.id} value={profile.id}>
+                              {profile.name}
+                              {profile.user_id === null ? " (system)" : ""}
+                            </option>
+                          ))}
+                        </Select>
+                      </FormField>
+                    </div>
                     <div className="form-grid">
                       {MAPPING_FIELDS.map((field) => (
                         <FormField
@@ -874,6 +955,31 @@ export default function ImportPage() {
                         </FormField>
                       ))}
                     </div>
+                    <form className="form-grid" onSubmit={saveProfile}>
+                      <FormField
+                        label="Save as"
+                        htmlFor="mapping-profile-name"
+                        hint="Reuses this column layout on the next statement from the same source."
+                        className="ui-span-2"
+                      >
+                        <Input
+                          id="mapping-profile-name"
+                          value={profileName}
+                          placeholder="e.g. HDFC savings"
+                          onChange={(event) => setProfileName(event.target.value)}
+                        />
+                      </FormField>
+                      <div className="filters-actions ui-span-2">
+                        <Button
+                          type="submit"
+                          variant="outline"
+                          size="sm"
+                          disabled={saveProfileMutation.isPending}
+                        >
+                          {saveProfileMutation.isPending ? "Saving…" : "Save mapping"}
+                        </Button>
+                      </div>
+                    </form>
                     <div className="filters-actions">
                       <Button type="button" variant="ghost" size="sm" onClick={resetMapping}>
                         Reset to auto-detect

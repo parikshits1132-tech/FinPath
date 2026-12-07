@@ -20,6 +20,11 @@ PriceStatus = Literal["live", "stale", "unavailable", "fx_unavailable"]
 RefreshScope = Literal["manual", "scheduled"]
 RefreshStatus = Literal["running", "success", "partial", "failed", "skipped"]
 
+#: Providers accepted for mutual-fund instruments. None of them supply fund
+#: NAVs yet, so these holdings are stored cost-basis only and reported as
+#: unpriced by valuation; ``amfi`` is the scheme-code authority the parser reads.
+MUTUAL_FUND_PROVIDERS = frozenset({"amfi"})
+
 DecimalText = Annotated[
     Decimal,
     PlainSerializer(lambda value: format(value, "f"), return_type=str, when_used="json"),
@@ -58,10 +63,12 @@ class InstrumentCreate(BaseModel):
                 "equity/etf holdings must use alpha_vantage (or coingecko for "
                 "explicitly mapped instruments)"
             )
-        if self.asset_type == "mutual_fund":
+        if self.asset_type == "mutual_fund" and self.provider not in MUTUAL_FUND_PROVIDERS:
             raise ValueError(
-                "mutual fund market prices are not supplied by the configured "
-                "providers yet; record them as a non-market asset"
+                "mutual fund holdings are not priced by the configured market-data "
+                f"providers; use one of {sorted(MUTUAL_FUND_PROVIDERS)} as the "
+                "instrument provider (they stay unpriced until a fund NAV provider "
+                "is connected)"
             )
         if self.asset_type == "forex" and self.provider != "frankfurter":
             raise ValueError("forex holdings must use the frankfurter provider")

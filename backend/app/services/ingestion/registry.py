@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.services.ingestion.base import DatasetHandler
+from app.services.ingestion.handlers.holdings import HoldingsHandler
 from app.services.ingestion.handlers.transactions import TransactionsHandler
 
 _HANDLERS: dict[str, DatasetHandler] = {}
@@ -27,3 +28,4 @@ def registered_dataset_types() -> list[str]:
 
 
 register_handler(TransactionsHandler())
+register_handler(HoldingsHandler())

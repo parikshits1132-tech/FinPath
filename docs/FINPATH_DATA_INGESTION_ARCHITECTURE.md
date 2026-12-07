@@ -187,7 +187,7 @@ handler. Replaying a finalized import returns the original batch and counts.
 rows, and handler metadata. `ProcessResult` reports the batch, finalized rows,
 skipped rows, and issues.
 
-## 6. Implemented handler: transactions
+## 6. Implemented handlers: transactions and holdings
 
 `app/services/ingestion/handlers/transactions.py` is a thin adapter over the
 existing, tested statement service:
@@ -197,9 +197,59 @@ existing, tested statement service:
 - No statement parsing, categorisation, reconciliation, or duplicate logic is
   reimplemented.
 
-Existing `/api/v1/imports` routes still call the statement service directly, so
-Phase 2 does not change their contract. Phase 3 will route them through the
-pipeline.
+### 6.1 Statement routes now go through the pipeline
+
+Since Phase 3, `POST /api/v1/imports/preview` and `POST /api/v1/imports` build
+an `IngestionRequest` and call `IngestionPipeline` instead of the statement
+service directly. The pipeline resolves the catalog source from the parser name
+and merges any `mapping_profile_id` before delegating to `TransactionsHandler`.
+
+- The request/response schemas are unchanged, so the existing frontend keeps
+  working.
+- `auto_idempotency=False` for these routes: the statement service already
+  deduplicates by file checksum, and statement uploads remain replayable
+  through `POST /imports/{id}/retry`.
+- Read, retry, and row-error routes still use the statement service directly.
+
+### 6.2 Mapping profiles
+
+`app/services/ingestion/mapping_profiles.py` plus
+`app/api/v1/mapping_profiles.py` provide CRUD under `/api/v1/mapping-profiles`:
+
+- Profiles are private to their owner (RLS) and scoped to a source and dataset.
+- System templates have `user_id IS NULL`, are readable by everyone, and are
+  rejected with `403` on update/delete.
+- Duplicate names for the same source and dataset return `409`.
+- A profile supplies the base mapping; explicit request mappings override it.
+- The import screen can apply a saved profile or save the current layout as a
+  new one.
+
+### 6.3 Holdings handler (Phase 4)
+
+`app/services/ingestion/handlers/holdings.py` ingests broker and mutual-fund
+position exports through the same kernel:
+
+- Parsers come from `finpath_core` (`parse_broker_csv`,
+  `parse_mutual_fund_csv`); no position parsing is reimplemented in the
+  backend.
+- Routes: `POST /api/v1/imports/holdings/preview` (dry run) and
+  `POST /api/v1/imports/holdings` (confirm), both via `IngestionPipeline` with
+  `auto_idempotency=False` (holdings merge idempotently by construction).
+- Merge semantics: every row classifies as `create`, `update`, or `no_change`.
+  Nothing is ever deleted, so re-importing the same file is a no-op.
+- Cost basis is read only from the statement's average-cost column and is
+  **never** derived from market value. A missing cost basis or a zero quantity
+  is reported as a row error (`MISSING_COST_BASIS`, `ZERO_QUANTITY`) rather
+  than stored as zero.
+- Instruments are resolved by ISIN first, then symbol/scheme code, and created
+  via `get_or_create_instrument`, so the crypto `provider_asset_id` rule and the
+  mutual-fund provider rule (`amfi`) stay enforced.
+- Batches keep `account_id = NULL`, archive the raw file, write staging rows
+  with per-position fingerprints, and record row errors in
+  `import_row_errors`.
+- Mutual-fund instruments use provider `amfi` and are skipped by price refresh
+  (`PRICE_PROVIDERS`), so valuation reports them as unpriced instead of
+  failing every run.
 
 ## 7. Idempotency
 
@@ -240,7 +290,6 @@ Raw data is never overwritten by normalization.
 
 ## 10. What is intentionally not implemented yet
 
-- Holdings handler and investment import (Phase 4).
 - Assets/liabilities/balances handlers (Phase 5).
 - Bulk/historical market-data ingestion and provider quota enforcement
   (Phase 6).
@@ -254,19 +303,22 @@ described as connected until implemented and tested.
 
 ## 11. Verification status
 
-Phase 2 has been verified end to end against a temporary PostgreSQL 19 cluster
-(the Docker daemon was unavailable in the implementation environment):
+Phases 2, 3, and 4 have been verified end to end against a temporary
+PostgreSQL 19 cluster (the Docker daemon was unavailable in the implementation
+environment):
 
 - `ruff check backend packages` — passed.
 - `mypy --config-file backend/pyproject.toml packages/finpath_core/finpath_core backend/app`
-  — passed (108 source files).
+  — passed (111 source files).
 - Alembic `upgrade head` against PostgreSQL 19 — applied through
   `0010_ingestion_kernel` successfully.
 - Alembic offline generation (`upgrade head --sql` and the `0010:0009`
   downgrade) — passed, including the seeded source INSERTs.
-- `pytest backend/tests -q` — 200 passed, including the 6 new ingestion-kernel
-  tests.
-- `npm run build` in `frontend/` — passed.
+- `pytest backend/tests -q` — 218 passed: 6 ingestion-kernel tests, 6
+  mapping-profile tests, and 12 holdings-import tests.
+- `npm run build` (includes `tsc --noEmit`) and `npm test` in `frontend/` —
+  passed (9 tests); the investments screen now shows real portfolio data and
+  the holdings import flow.
 
 Re-run the same commands in the normal Docker environment before merging:
 
@@ -274,5 +326,5 @@ Re-run the same commands in the normal Docker environment before merging:
 ruff check backend packages
 mypy --config-file backend/pyproject.toml packages/finpath_core/finpath_core backend/app
 pytest backend/tests -q
-cd frontend && npm run build
+cd frontend && npm run build && npm test
 ```

@@ -12,12 +12,28 @@ order in which the gaps should be closed. It is based on the code in
 `backend/`, `packages/finpath_core/`, `frontend/`, `airflow/`, and `docs/` on
 branch `finpath-dev` at `HEAD a739c59`.
 
-Implementation status: Phase 2 (ingestion kernel foundation) is now implemented
-in migration `0010_ingestion_kernel`, `app/services/ingestion/`, the
-`/api/v1/data-sources` read-only API, and `backend/tests/test_ingestion_kernel.py`.
+Implementation status:
+
+- **Phase 2 (ingestion kernel foundation)** — implemented in migration
+  `0010_ingestion_kernel`, `app/services/ingestion/`, the
+  `/api/v1/data-sources` read-only API, and
+  `backend/tests/test_ingestion_kernel.py`.
+- **Phase 3 (statement migration and mapping profiles)** — implemented: the
+  `/api/v1/imports` preview and upload routes now run through
+  `IngestionPipeline`, mapping profiles are exposed at
+  `/api/v1/mapping-profiles`, and the import screen can apply or save a saved
+  mapping. Covered by `backend/tests/test_mapping_profiles.py`.
+- **Phase 4 (holdings and investment ingestion)** — implemented: a
+  `HoldingsHandler` merges broker and mutual-fund position exports through the
+  pipeline (`POST /api/v1/imports/holdings/preview` and
+  `POST /api/v1/imports/holdings`), mutual-fund instruments are importable via
+  the `amfi` provider while staying unpriced, and the investments screen now
+  shows real portfolio valuation, holdings, and the import flow. Covered by
+  `backend/tests/test_holdings_import.py`.
+
 Ruff, mypy, Alembic upgrade/offline generation, the full backend test suite
-(200 passed), and the frontend build all pass against a temporary PostgreSQL 19
-cluster. See `docs/FINPATH_DATA_INGESTION_ARCHITECTURE.md` and
+(218 passed), and the frontend build and tests all pass against a temporary
+PostgreSQL 19 cluster. See `docs/FINPATH_DATA_INGESTION_ARCHITECTURE.md` and
 `docs/FINPATH_DATA_SOURCE_CATALOG.md`.
 
 Related documents:
@@ -843,6 +859,13 @@ Deliverables:
 Acceptance: a holdings file creates/updates positions correctly; re-import is
 idempotent; valuation and allocation reflect imported holdings.
 
+Implemented (Phase 4): `HoldingsHandler` with broker and mutual-fund parsers,
+`POST /api/v1/imports/holdings/preview` and `POST /api/v1/imports/holdings`,
+merge mode only (replace-snapshot mode intentionally deferred), mutual-fund
+instruments via the `amfi` provider, the finished `InvestmentsPage.tsx`, and
+`backend/tests/test_holdings_import.py` (12 tests). Crypto instruments without
+a `provider_asset_id` are still rejected by `InstrumentCreate`.
+
 ### Phase 5 — Assets, liabilities, and balances ingestion
 
 Deliverables:
@@ -1023,6 +1046,7 @@ starts:
    mypy, the PostgreSQL test suite, and the frontend build.
 4. Implement Phase 3 (route statement preview/upload through the pipeline and
    expose mapping profiles), then Phase 4 (holdings ingestion) and finish the
-   Investments page.
+   Investments page. **Done** — Phases 3 and 4 are implemented and verified;
+   Phase 5 (assets, liabilities, balances) is next.
 5. Keep every later phase additive, tested, and documented; do not attempt the
    whole ecosystem in one change.

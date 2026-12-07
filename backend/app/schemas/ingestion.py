@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.imports import ImportPreviewError
 
 DatasetType = Literal[
     "transactions",
@@ -96,3 +98,45 @@ class StagingRowRead(BaseModel):
     target_table: str | None
     target_id: UUID | None
     created_at: datetime
+
+
+HoldingAction = Literal["create", "update", "no_change"]
+
+
+class HoldingPreviewRow(BaseModel):
+    """One parsed position and what confirming the import would do to it."""
+
+    row_number: int
+    action: HoldingAction
+    symbol: str
+    name: str
+    asset_type: str
+    provider: str
+    quantity: str
+    current_quantity: str | None
+    average_cost_per_unit: str | None
+    current_average_cost_per_unit: str | None
+    market_value: str | None
+    as_of_date: date | None
+    isin: str | None
+    folio: str | None
+
+
+class HoldingsPreviewRead(BaseModel):
+    """Dry-run for a holdings file; no instruments or positions are written."""
+
+    file_name: str
+    file_sha256: str
+    file_size_bytes: int
+    parser_name: str
+    source_code: str | None
+    total_rows: int
+    ready_rows: int
+    create_rows: int
+    update_rows: int
+    no_change_rows: int
+    error_rows: int
+    rows: list[HoldingPreviewRow]
+    errors: list[ImportPreviewError]
+    warnings: list[str]
+    detected_columns: dict[str, str | None]

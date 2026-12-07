@@ -9,12 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import DataSource
 
-#: Existing statement parser names mapped to their catalog source code.
+#: Registered parsers mapped to their catalog source code.
 PARSER_SOURCE_CODES: dict[str, str] = {
     "bank_csv": "bank_csv",
     "indian_bank_csv": "indian_bank_csv",
     "credit_card_csv": "credit_card_csv",
     "excel": "excel",
+    "broker_holdings": "broker_holdings",
+    "mutual_fund_holdings": "mutual_fund_holdings",
 }
 
 

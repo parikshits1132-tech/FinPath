@@ -23,8 +23,14 @@ from app.schemas.imports import (
     ImportRowErrorRead,
     ResolveImportErrorRequest,
 )
+from app.schemas.ingestion import HoldingsPreviewRead
 from app.services import imports as import_service
 from app.services.ingestion import IngestionPipeline, IngestionRequest, UnknownSourceError
+from app.services.ingestion.handlers.holdings import (
+    DEFAULT_HOLDINGS_PARSER,
+    HOLDINGS_PARSERS,
+    UnknownHoldingsParserError,
+)
 from app.services.ingestion.mapping_profiles import (
     MappingProfileForbiddenError,
     MappingProfileNotFoundError,
@@ -194,6 +200,84 @@ async def upload_statement(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Account '{exc}' is inactive; reactivate it before importing",
+        ) from exc
+    return result.batch
+
+
+@router.post("/holdings/preview", response_model=HoldingsPreviewRead)
+async def preview_holdings(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    file: Annotated[UploadFile, File()],
+    parser_name: Annotated[str, Form()] = DEFAULT_HOLDINGS_PARSER,
+) -> dict[str, object]:
+    """Classify holdings rows as create, update, or no-change without writing."""
+    content = await _read_upload(file)
+    request = IngestionRequest(
+        user_id=current_user.id,
+        dataset_type="holdings",
+        file_name=file.filename or "holdings.csv",
+        content=content,
+        parser_name=parser_name,
+        source_kind="file_upload",
+        auto_idempotency=False,
+    )
+    try:
+        preview = await IngestionPipeline(session, get_storage()).preview(request)
+    except UnknownHoldingsParserError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Unknown holdings parser: {parser_name}. "
+                f"Use one of {sorted(HOLDINGS_PARSERS)}."
+            ),
+        ) from exc
+    except UnknownSourceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+    except UnsupportedStatementError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    return preview.details
+
+
+@router.post("/holdings", response_model=ImportBatchRead, status_code=status.HTTP_201_CREATED)
+async def upload_holdings(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_rls_session)],
+    file: Annotated[UploadFile, File()],
+    parser_name: Annotated[str, Form()] = DEFAULT_HOLDINGS_PARSER,
+) -> ImportBatch:
+    """Merge a broker or mutual-fund holdings file into investment positions."""
+    content = await _read_upload(file)
+    request = IngestionRequest(
+        user_id=current_user.id,
+        dataset_type="holdings",
+        file_name=file.filename or "holdings.csv",
+        content=content,
+        parser_name=parser_name,
+        source_kind="file_upload",
+        auto_idempotency=False,
+    )
+    try:
+        result = await IngestionPipeline(session, get_storage()).process(request)
+    except UnknownHoldingsParserError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Unknown holdings parser: {parser_name}. "
+                f"Use one of {sorted(HOLDINGS_PARSERS)}."
+            ),
+        ) from exc
+    except UnknownSourceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+    except UnsupportedStatementError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     return result.batch
 

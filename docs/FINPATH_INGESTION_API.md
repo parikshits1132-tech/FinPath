@@ -19,6 +19,8 @@ never a JSON float. Timestamps are ISO-8601 with timezone. Dates are `YYYY-MM-DD
 | `POST` | `/imports/{batch_id}/retry` | Reprocess the archived file |
 | `GET` | `/imports/{batch_id}/errors` | List row errors |
 | `POST` | `/imports/{batch_id}/errors/{error_id}/resolve` | Correct or ignore a row |
+| `POST` | `/imports/holdings/preview` | Classify holdings rows without writing |
+| `POST` | `/imports/holdings` | Merge a holdings file into positions |
 
 ## 2. Multipart fields (preview and upload)
 
@@ -28,11 +30,18 @@ never a JSON float. Timestamps are ISO-8601 with timezone. Dates are `YYYY-MM-DD
 | `file` | binary | yes | Non-empty, within `MAX_IMPORT_FILE_BYTES` |
 | `parser_name` | string | no | Defaults to `bank_csv` |
 | `mapping` | JSON string | no | Canonical field â†’ source header, plus options |
+| `mapping_profile_id` | UUID | no | Saved profile supplying the base mapping |
 
 Preview also accepts `row_limit` as a query parameter (`1â€“500`, default `100`).
 
 Unknown multipart fields are ignored by FastAPI. The mapping value must be a JSON
 object serialised into a single form string.
+
+When `mapping_profile_id` is sent, the saved profile's mapping is merged with
+`mapping`, and the explicit `mapping` values win per field. A profile that is
+missing returns `404`; a system template cannot be modified but can be read and
+applied. See `GET /mapping-profiles` in
+`docs/FINPATH_DATA_INGESTION_ARCHITECTURE.md`.
 
 ## 3. `GET /imports/parsers`
 
@@ -357,8 +366,9 @@ Excel ignores mapping (`supports_mapping=false`); send the file alone.
 | `NEGATIVE_QUANTITY` | Holdings quantity is negative |
 | `MISSING_INSTRUMENT_NAME` | Holdings row has no name/symbol |
 
-Holdings and market-data codes (`INVALID_NAV`, `INVALID_NAV_DATE`, `INVALID_PRICE_ROW`,
+Holdings library codes (`INVALID_NAV`, `INVALID_NAV_DATE`, `INVALID_PRICE_ROW`,
 `MISSING_SCHEME_NAME`) are library-level and are not yet exposed by an API.
+Codes raised by the holdings endpoints are listed in Â§14.
 
 ## 13. Compatibility notes
 
@@ -369,3 +379,86 @@ Holdings and market-data codes (`INVALID_NAV`, `INVALID_NAV_DATE`, `INVALID_PRIC
   working; mapping is optional.
 - The upload endpoint's success semantics are unchanged: `201` means the batch
   was persisted, not that every row parsed.
+
+
+## 14. Holdings endpoints (Phase 4)
+
+Both endpoints take multipart form data with `file` (required, `.csv`) and
+`parser_name` (optional): `broker_holdings` (default) or
+`mutual_fund_holdings`. Neither accepts `account_id` — holdings are portfolio
+positions, not ledger rows — and both run through the ingestion pipeline with
+`auto_idempotency=False` because the merge itself is idempotent.
+
+### `POST /imports/holdings/preview`
+
+Dry run. No instruments, holdings, or batches are written.
+
+Response `200`:
+
+```json
+{
+  "file_name": "holdings.csv",
+  "file_sha256": "…",
+  "file_size_bytes": 1024,
+  "parser_name": "broker_holdings",
+  "source_code": "broker_holdings",
+  "total_rows": 2,
+  "ready_rows": 2,
+  "create_rows": 2,
+  "update_rows": 0,
+  "no_change_rows": 0,
+  "error_rows": 0,
+  "rows": [
+    {
+      "row_number": 2,
+      "action": "create",
+      "symbol": "INFY",
+      "name": "Infosys Ltd",
+      "asset_type": "equity",
+      "provider": "alpha_vantage",
+      "quantity": "10",
+      "current_quantity": null,
+      "average_cost_per_unit": "1500.50",
+      "current_average_cost_per_unit": null,
+      "market_value": "16000",
+      "as_of_date": "2026-12-01",
+      "isin": "INE009A01021",
+      "folio": null
+    }
+  ],
+  "errors": [],
+  "warnings": [],
+  "detected_columns": {}
+}
+```
+
+### `POST /imports/holdings`
+
+Confirms the merge. Response `201` with the standard `ImportBatchRead`
+(`account_id` is `null`, `dataset_type` is `holdings`, `source_metadata.actions`
+records the `create`/`update`/`no_change` counts).
+
+Merge rules:
+
+- Rows never delete holdings; re-importing the same file reports everything as
+  `no_change`.
+- Cost basis is taken only from the statement's average-cost column; market
+  value is never used as a cost, and a missing cost basis is a row error.
+- Existing quantities are updated in place when the statement reports a new
+  quantity or average cost.
+
+### Row-error codes
+
+| Code | Meaning |
+| --- | --- |
+| `MISSING_COST_BASIS` | New position without an average-cost column |
+| `ZERO_QUANTITY` | Position with zero quantity (would be an empty holding) |
+| `MISSING_SYMBOL` | No symbol, scheme code, ISIN, or usable name |
+| parser codes (`INVALID_QUANTITY`, `NEGATIVE_QUANTITY`, `MISSING_INSTRUMENT_NAME`, …) | Raised by the `finpath_core` holdings parsers |
+
+### Errors
+
+| Status | Cause |
+| --- | --- |
+| `400` | Unknown `parser_name` (a statement parser was used) or unknown source |
+| `422` | Empty upload or a file the parser cannot read |

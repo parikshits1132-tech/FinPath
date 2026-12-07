@@ -617,3 +617,40 @@ export interface RefreshRun {
   started_at: string;
   completed_at: string | null;
 }
+
+export type HoldingAction = "create" | "update" | "no_change";
+
+export interface HoldingPreviewRow {
+  row_number: number;
+  action: HoldingAction;
+  symbol: string;
+  name: string;
+  asset_type: string;
+  provider: string;
+  quantity: string;
+  current_quantity: string | null;
+  average_cost_per_unit: string | null;
+  current_average_cost_per_unit: string | null;
+  market_value: string | null;
+  as_of_date: string | null;
+  isin: string | null;
+  folio: string | null;
+}
+
+export interface HoldingsPreview {
+  file_name: string;
+  file_sha256: string;
+  file_size_bytes: number;
+  parser_name: string;
+  source_code: string | null;
+  total_rows: number;
+  ready_rows: number;
+  create_rows: number;
+  update_rows: number;
+  no_change_rows: number;
+  error_rows: number;
+  rows: HoldingPreviewRow[];
+  errors: ImportPreviewError[];
+  warnings: string[];
+  detected_columns: Record<string, string | null>;
+}
