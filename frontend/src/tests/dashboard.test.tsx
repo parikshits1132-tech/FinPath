@@ -13,7 +13,7 @@ const nowMonth = new Date().toISOString().slice(0, 7);
 vi.mock("../api", () => ({
   api: {
     get: vi.fn((path: string) => {
-      if (path.startsWith("/analytics/cash-flow")) {
+      if (path.startsWith("/dashboard/cash-flow")) {
         return Promise.resolve({
           start_month: `${nowMonth}-01`,
           end_month: `${nowMonth}-01`,
@@ -40,7 +40,7 @@ vi.mock("../api", () => ({
           by_category: [],
         });
       }
-      if (path.startsWith("/net-worth")) {
+      if (path.startsWith("/dashboard/net-worth")) {
         return Promise.resolve({
           snapshots: [
             {

@@ -12,7 +12,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-AssetType = Literal["equity", "etf", "crypto", "forex"]
+AssetType = Literal["equity", "etf", "crypto", "forex", "mutual_fund"]
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,12 @@ class MarketDataQuote:
     retrieved_at: datetime
     data_frequency: str = "intraday"
     data_status: str = "live"
+    # Optional OHLCV when the provider supplies it; None means "not reported"
+    # (never fabricated). ``price`` remains the canonical close/last value.
+    open_price: Decimal | None = None
+    high_price: Decimal | None = None
+    low_price: Decimal | None = None
+    volume: Decimal | None = None
 
 
 @dataclass(frozen=True)

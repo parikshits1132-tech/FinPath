@@ -66,9 +66,7 @@ async def get_price(
     if stored is None or stored.quote_currency.upper() != quote_currency.upper():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=(
-                f"No stored {quote_currency} price for {symbol}; refresh prices first"
-            ),
+            detail=(f"No stored {quote_currency} price for {symbol}; refresh prices first"),
         )
     return MarketPriceRead.model_validate(stored)
 
@@ -243,16 +241,25 @@ async def get_provider_status(
     settings = get_settings()
     statuses: list[ProviderStatus] = []
 
+    # (name, configured, enabled-without-config, may-check-over-network)
     providers = [
-        ("alpha_vantage", bool(settings.alpha_vantage_api_key), False),
-        ("coingecko", True, False),
-        ("frankfurter", True, True),
+        ("alpha_vantage", bool(settings.alpha_vantage_api_key), False, True),
+        ("coingecko", True, False, True),
+        ("frankfurter", True, True, True),
+        (
+            "twelvedata",
+            bool(settings.twelve_data_api_key),
+            False,
+            bool(settings.twelve_data_api_key),
+        ),
+        ("finnhub", bool(settings.finnhub_api_key), False, bool(settings.finnhub_api_key)),
+        ("amfi", settings.amfi_nav_enabled, False, settings.amfi_nav_enabled),
     ]
 
     service = _get_market_data_service(session)
     try:
-        for name, configured, always_enabled in providers:
-            is_available = await service.check_provider_availability(name)
+        for name, configured, always_enabled, may_check in providers:
+            is_available = await service.check_provider_availability(name) if may_check else False
             statuses.append(
                 ProviderStatus(
                     provider_name=name,
@@ -275,9 +282,7 @@ async def list_asset_mappings(
     current_user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_rls_session)],
 ) -> list[AssetProviderMappingRead]:
-    stmt = select(AssetProviderMapping).where(
-        AssetProviderMapping.user_id == current_user.id
-    )
+    stmt = select(AssetProviderMapping).where(AssetProviderMapping.user_id == current_user.id)
     result = await session.execute(stmt)
     mappings = result.scalars().all()
     return [AssetProviderMappingRead.model_validate(m) for m in mappings]

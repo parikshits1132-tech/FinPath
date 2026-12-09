@@ -77,6 +77,26 @@ SUBSCRIPTION_MERCHANTS = ("Netflix", "Spotify", "Google One", "Cult.fit")
 
 ASSET_CLASSES = ("fixed_deposit", "gold", "real_estate", "epf_ppf")
 
+#: Demo personas (spec §3). Users cycle through them deterministically by index,
+#: so every generated dataset contains a mix: salaried professional, freelancer
+#: with irregular multi-source income, family finance, retail investor, and a
+#: young professional with subscriptions and a personal loan.
+PERSONAS: tuple[str, ...] = (
+    "salaried",
+    "freelancer",
+    "family",
+    "investor",
+    "young_professional",
+)
+
+#: Monthly salary range per salaried persona (freelancers earn per-invoice).
+_SALARY_RANGES: dict[str, tuple[int, int]] = {
+    "salaried": (55_000, 260_000),
+    "family": (80_000, 320_000),
+    "investor": (90_000, 280_000),
+    "young_professional": (30_000, 90_000),
+}
+
 # Deliberately fictional instruments: synthetic output must never be mistaken for
 # real securities or market data.
 SYNTHETIC_STOCKS: tuple[tuple[str, str, int], ...] = (
@@ -232,9 +252,7 @@ def _inject_statement_defects(
                 "account_key": row["account_key"],
                 "kind": kind,
                 "date": row["transaction_date"],
-                "description": (
-                    "" if kind == "missing_description" else "INJECTED MISSING AMOUNT"
-                ),
+                "description": ("" if kind == "missing_description" else "INJECTED MISSING AMOUNT"),
                 "debit": "" if kind == "missing_amount" else "100.00",
                 "credit": "",
                 "reference": f"DEFECT-{index:04d}",
@@ -322,7 +340,9 @@ def _generate_investments(
         user_key = str(user["user_key"])
         for symbol, _name, _base in rng.sample(SYNTHETIC_STOCKS, 2):
             quantity = Decimal(rng.randint(1, 120))
-            average_cost = quantize_inr(latest_price[symbol] * Decimal(str(rng.uniform(0.82, 1.05))))
+            average_cost = quantize_inr(
+                latest_price[symbol] * Decimal(str(rng.uniform(0.82, 1.05)))
+            )
             holdings.append(
                 {
                     "user_key": user_key,
@@ -391,6 +411,7 @@ def generate_dataset(
 
     for index in range(num_users):
         user_key = f"user-{index:03d}"
+        persona = PERSONAS[index % len(PERSONAS)]
         first = FIRST_NAMES[index % len(FIRST_NAMES)]
         last = LAST_NAMES[(index * 7 + 3) % len(LAST_NAMES)]
         full_name = f"{first} {last}"
@@ -398,6 +419,7 @@ def generate_dataset(
         users.append(
             {
                 "user_key": user_key,
+                "persona": persona,
                 "email": email,
                 "full_name": full_name,
                 "base_currency": INR,
@@ -450,23 +472,81 @@ def generate_dataset(
             ]
         )
 
-        monthly_salary = _money(rng, 55_000, 260_000)
+        monthly_salary = (
+            _money(rng, *_SALARY_RANGES[persona]) if persona in _SALARY_RANGES else Decimal("0")
+        )
         rent = _money(rng, 12_000, 48_000)
         card_payment = Decimal("0")
+
+        # Term loans by persona (credit cards are accounts, never liabilities).
+        loans: list[dict[str, Any]] = []
+
+        def _loan(name: str, liability_type: str, lo: int, hi: int, decay: str) -> dict[str, Any]:
+            return {
+                "name": name,
+                "liability_type": liability_type,
+                "principal": _money(rng, lo, hi),
+                "rate": quantize_inr(Decimal(rng.uniform(7.5, 13.0))),
+                "emi": _money(rng, 5_000, 55_000),
+                "decay": Decimal(decay),
+            }
+
+        if persona in ("salaried", "family"):
+            loans.append(_loan("Home Loan", "home_loan", 800_000, 6_000_000, "0.008"))
+        if persona == "family":
+            loans.append(_loan("Education Loan", "education_loan", 300_000, 1_500_000, "0.012"))
+        if persona == "young_professional" or (persona == "freelancer" and rng.random() < 0.5):
+            loans.append(_loan("Personal Loan", "personal_loan", 200_000, 1_000_000, "0.02"))
 
         for month_index, month in enumerate(month_sequence):
             reference_seq = index * 100_000 + month_index * 1_000
 
-            _add_transaction(
-                transactions,
-                user_key=user_key,
-                account_key=savings_key,
-                transaction_date=_safe_day(rng, month, 1, 2),
-                direction="credit",
-                amount=monthly_salary,
-                description=f"SALARY CREDIT - {institution.upper()} SALARY",
-                reference=f"UTR{reference_seq + 1:09d}",
-            )
+            if persona == "freelancer":
+                # Irregular income: 1-3 client invoices of varying size.
+                for invoice in range(rng.randint(1, 3)):
+                    _add_transaction(
+                        transactions,
+                        user_key=user_key,
+                        account_key=savings_key,
+                        transaction_date=_safe_day(rng, month, 1, 20),
+                        direction="credit",
+                        amount=_money(rng, 20_000, 180_000),
+                        description=f"CLIENT PAYMENT INV-{reference_seq + 1 + invoice}",
+                        reference=f"INV{reference_seq + 1 + invoice:09d}",
+                    )
+            else:
+                _add_transaction(
+                    transactions,
+                    user_key=user_key,
+                    account_key=savings_key,
+                    transaction_date=_safe_day(rng, month, 1, 2),
+                    direction="credit",
+                    amount=monthly_salary,
+                    description=f"SALARY CREDIT - {institution.upper()} SALARY",
+                    reference=f"UTR{reference_seq + 1:09d}",
+                )
+                if persona == "family" and month_index % 3 == 2:
+                    _add_transaction(
+                        transactions,
+                        user_key=user_key,
+                        account_key=savings_key,
+                        transaction_date=_safe_day(rng, month, 10, 15),
+                        direction="credit",
+                        amount=_money(rng, 500, 4_000),
+                        description="INTEREST CREDIT - SAVINGS ACCOUNT",
+                        reference=f"INT{reference_seq + 40:09d}",
+                    )
+                if persona == "investor" and month_index % 3 == 2:
+                    _add_transaction(
+                        transactions,
+                        user_key=user_key,
+                        account_key=savings_key,
+                        transaction_date=_safe_day(rng, month, 10, 20),
+                        direction="credit",
+                        amount=_money(rng, 2_000, 25_000),
+                        description="DIVIDEND CREDIT - SYNTHETIC EQUITY FUND",
+                        reference=f"DIV{reference_seq + 41:09d}",
+                    )
             _add_transaction(
                 transactions,
                 user_key=user_key,
@@ -591,6 +671,74 @@ def generate_dataset(
                 reference=f"WLT{reference_seq + 8:09d}",
             )
 
+            # Persona-specific recurring outflows/inflows.
+            for loan in loans:
+                _add_transaction(
+                    transactions,
+                    user_key=user_key,
+                    account_key=savings_key,
+                    transaction_date=_safe_day(rng, month, 1, 5),
+                    direction="debit",
+                    amount=loan["emi"],
+                    description=f"{loan['name'].upper()} EMI",
+                    reference=f"EMI{reference_seq + 50:09d}",
+                )
+            if persona == "family":
+                _add_transaction(
+                    transactions,
+                    user_key=user_key,
+                    account_key=savings_key,
+                    transaction_date=_safe_day(rng, month, 3, 8),
+                    direction="debit",
+                    amount=_money(rng, 8_000, 30_000),
+                    description="SCHOOL FEES PAYMENT",
+                    reference=f"EDU{reference_seq + 51:09d}",
+                )
+                if month_index % 3 == 0:
+                    _add_transaction(
+                        transactions,
+                        user_key=user_key,
+                        account_key=savings_key,
+                        transaction_date=_safe_day(rng, month, 5, 10),
+                        direction="debit",
+                        amount=_money(rng, 6_000, 25_000),
+                        description="INSURANCE PREMIUM - FAMILY POLICY",
+                        reference=f"INS{reference_seq + 52:09d}",
+                    )
+            elif persona == "freelancer" and rng.random() < 0.7:
+                _add_transaction(
+                    transactions,
+                    user_key=user_key,
+                    account_key=savings_key,
+                    transaction_date=_safe_day(rng, month, 5, 12),
+                    direction="debit",
+                    amount=_money(rng, 1_000, 8_000),
+                    description="SOFTWARE SUBSCRIPTION - BUSINESS TOOLS",
+                    reference=f"SAAS{reference_seq + 53:09d}",
+                )
+            elif persona == "investor" and rng.random() < 0.3:
+                _add_transaction(
+                    transactions,
+                    user_key=user_key,
+                    account_key=savings_key,
+                    transaction_date=_safe_day(rng, month, 15, 25),
+                    direction="credit",
+                    amount=_money(rng, 5_000, 60_000),
+                    description="STOCK SALE PROCEEDS - SYNTHETIC BROKER",
+                    reference=f"SALE{reference_seq + 54:09d}",
+                )
+            elif persona == "young_professional":
+                _add_transaction(
+                    transactions,
+                    user_key=user_key,
+                    account_key=savings_key,
+                    transaction_date=_safe_day(rng, month, 1, 7),
+                    direction="debit",
+                    amount=_money(rng, 149, 1_499),
+                    description=f"{rng.choice(SUBSCRIPTION_MERCHANTS).upper()} SUBSCRIPTION",
+                    reference=f"SUB{reference_seq + 55:09d}",
+                )
+
         # A fixed deposit and gold holding, revalued monthly.
         fd_principal = _money(rng, 50_000, 500_000)
         gold_grams = Decimal(rng.randint(5, 120))
@@ -618,42 +766,20 @@ def generate_dataset(
                     }
                 )
 
-        if index % 2 == 0:
-            principal = _money(rng, 800_000, 6_000_000)
-            rate = quantize_inr(Decimal(rng.uniform(7.5, 10.5)))
-            emi = _money(rng, 12_000, 55_000)
+        # Monthly liability snapshots for the persona's term loans.
+        for loan in loans:
             for month_index, month in enumerate(month_sequence):
                 outstanding = quantize_inr(
-                    principal - principal * Decimal("0.008") * Decimal(month_index)
+                    loan["principal"] - loan["principal"] * loan["decay"] * Decimal(month_index)
                 )
                 liabilities.append(
                     {
                         "user_key": user_key,
-                        "name": "Home Loan",
-                        "liability_type": "home_loan",
+                        "name": loan["name"],
+                        "liability_type": loan["liability_type"],
                         "principal_outstanding": _amount_text(max(outstanding, Decimal("0"))),
-                        "interest_rate_annual": format(rate, "f"),
-                        "emi_amount": _amount_text(emi),
-                        "currency": INR,
-                        "as_of_date": date(month.year, month.month, 28).isoformat(),
-                    }
-                )
-
-        if index % 3 == 0:
-            principal = _money(rng, 200_000, 1_500_000)
-            rate = quantize_inr(Decimal(rng.uniform(9.0, 13.0)))
-            for month_index, month in enumerate(month_sequence):
-                outstanding = quantize_inr(
-                    principal - principal * Decimal("0.015") * Decimal(month_index)
-                )
-                liabilities.append(
-                    {
-                        "user_key": user_key,
-                        "name": "Auto Loan",
-                        "liability_type": "auto_loan",
-                        "principal_outstanding": _amount_text(max(outstanding, Decimal("0"))),
-                        "interest_rate_annual": format(rate, "f"),
-                        "emi_amount": _amount_text(_money(rng, 5_000, 22_000)),
+                        "interest_rate_annual": format(loan["rate"], "f"),
+                        "emi_amount": _amount_text(loan["emi"]),
                         "currency": INR,
                         "as_of_date": date(month.year, month.month, 28).isoformat(),
                     }

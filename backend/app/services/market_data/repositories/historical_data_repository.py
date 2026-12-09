@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import HistoricalMarketPrice
 
-AssetType = Literal["equity", "etf", "crypto", "forex"]
+AssetType = Literal["equity", "etf", "crypto", "forex", "mutual_fund"]
 
 
 class HistoricalDataRepository:
@@ -31,6 +31,10 @@ class HistoricalDataRepository:
         quote_currency: str,
         observation_timestamp: datetime,
         data_frequency: str = "daily",
+        open_price: Decimal | None = None,
+        high_price: Decimal | None = None,
+        low_price: Decimal | None = None,
+        volume: Decimal | None = None,
     ) -> HistoricalMarketPrice | None:
         """Insert a historical observation idempotently.
 
@@ -49,6 +53,10 @@ class HistoricalDataRepository:
                 quote_currency=quote_currency,
                 observation_timestamp=observation_timestamp,
                 data_frequency=data_frequency,
+                open_price=open_price,
+                high_price=high_price,
+                low_price=low_price,
+                volume=volume,
             )
             .on_conflict_do_nothing(
                 constraint="uq_historical_market_prices_observation"

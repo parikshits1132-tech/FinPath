@@ -13,6 +13,7 @@ from app.db.models import (
     MarketPrice,
 )
 from app.services.market_data.providers.alpha_vantage import AlphaVantageProvider
+from app.services.market_data.providers.amfi import AmfiProvider
 from app.services.market_data.providers.base import (
     ExchangeRateQuote,
     MarketDataProvider,
@@ -21,6 +22,8 @@ from app.services.market_data.providers.base import (
 )
 from app.services.market_data.providers.coingecko import CoinGeckoProvider
 from app.services.market_data.providers.exchange_rate import ExchangeRateProvider
+from app.services.market_data.providers.finnhub import FinnhubProvider
+from app.services.market_data.providers.twelvedata import TwelveDataProvider
 from app.services.market_data.repositories.exchange_rate_repository import (
     ExchangeRateRepository,
 )
@@ -41,14 +44,25 @@ from app.services.market_data.services.price_validation_service import (
 )
 
 logger = logging.getLogger("finpath.market_data.service")
-AssetTypeLiteral = Literal["equity", "etf", "crypto", "forex"]
+AssetTypeLiteral = Literal["equity", "etf", "crypto", "forex", "mutual_fund"]
 
-#: Providers that can actually return a price for a held instrument. Instruments
-#: bound to anything else (for example ``amfi`` mutual-fund scheme codes) have no
-#: price feed, so refresh skips them instead of reporting a failure each run.
-PRICE_PROVIDERS: frozenset[str] = frozenset(
-    {"alpha_vantage", "coingecko", "frankfurter"}
-)
+#: Providers that can actually return a price for a held instrument. The base
+#: set always participates; key-gated providers (Twelve Data, Finnhub) and the
+#: opt-in AMFI NAV feed join only when configured, so refresh never reports a
+#: failure each run for instruments bound to an unconfigured feed.
+def _initial_price_providers() -> frozenset[str]:
+    names = {"alpha_vantage", "coingecko", "frankfurter"}
+    settings = get_settings()
+    if settings.twelve_data_api_key:
+        names.add("twelvedata")
+    if settings.finnhub_api_key:
+        names.add("finnhub")
+    if settings.amfi_nav_enabled:
+        names.add("amfi")
+    return frozenset(names)
+
+
+PRICE_PROVIDERS: frozenset[str] = _initial_price_providers()
 
 
 class MarketDataService:
@@ -77,6 +91,12 @@ class MarketDataService:
             self._providers[provider_name] = CoinGeckoProvider()
         elif provider_name == "frankfurter":
             self._providers[provider_name] = ExchangeRateProvider()
+        elif provider_name == "twelvedata":
+            self._providers[provider_name] = TwelveDataProvider()
+        elif provider_name == "finnhub":
+            self._providers[provider_name] = FinnhubProvider()
+        elif provider_name == "amfi":
+            self._providers[provider_name] = AmfiProvider()
         else:
             logger.warning("Unknown provider: %s", provider_name)
             return None
@@ -195,6 +215,10 @@ class MarketDataService:
             market_timestamp=quote.market_timestamp,
             provider_asset_id=quote.provider_asset_id,
             data_status=data_status or "live",
+            open_price=quote.open_price,
+            high_price=quote.high_price,
+            low_price=quote.low_price,
+            volume=quote.volume,
         )
 
     async def store_historical_price(self, quote: MarketDataQuote) -> None:
@@ -206,6 +230,10 @@ class MarketDataService:
             quote_currency=quote.quote_currency,
             observation_timestamp=quote.market_timestamp,
             data_frequency=quote.data_frequency,
+            open_price=quote.open_price,
+            high_price=quote.high_price,
+            low_price=quote.low_price,
+            volume=quote.volume,
         )
 
     async def store_exchange_rate(self, rate: ExchangeRateQuote) -> None:

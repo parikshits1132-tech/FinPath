@@ -9,10 +9,12 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.accounts import router as accounts_router
+from app.api.v1.admin_demo import router as admin_demo_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.budgets import router as budgets_router
 from app.api.v1.categories import router as categories_router
+from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.data_sources import router as data_sources_router
 from app.api.v1.exports import router as exports_router
 from app.api.v1.goals import router as goals_router
@@ -21,6 +23,7 @@ from app.api.v1.imports import router as imports_router
 from app.api.v1.insights import router as insights_router
 from app.api.v1.investments import router as investments_router
 from app.api.v1.mapping_profiles import router as mapping_profiles_router
+from app.api.v1.market import router as market_router
 from app.api.v1.market_data import router as market_data_router
 from app.api.v1.networth import router as networth_router
 from app.api.v1.portfolio import assets_router, liabilities_router
@@ -74,6 +77,12 @@ def create_app() -> FastAPI:
         metrics.REQUEST_LATENCY.labels(method=method, path=path).observe(duration)
         return response
 
+    # Root health alias: container/host probes conventionally hit /health,
+    # while the versioned route lives at /api/v1/health.
+    @app.get("/health", include_in_schema=False)
+    async def root_health() -> dict[str, str]:
+        return {"status": "ok"}
+
     @app.get("/metrics", include_in_schema=False)
     async def prometheus_metrics() -> Response:
         """Expose Prometheus metrics, refreshing database-backed gauges first."""
@@ -85,6 +94,7 @@ def create_app() -> FastAPI:
         return Response(content=payload, media_type=content_type)
 
     app.include_router(health_router, prefix="/api/v1")
+    app.include_router(dashboard_router, prefix="/api/v1")
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(accounts_router, prefix="/api/v1")
     app.include_router(imports_router, prefix="/api/v1")
@@ -101,6 +111,8 @@ def create_app() -> FastAPI:
     app.include_router(analytics_router, prefix="/api/v1")
     app.include_router(networth_router, prefix="/api/v1")
     app.include_router(market_data_router, prefix="/api/v1")
+    app.include_router(market_router, prefix="/api/v1")
+    app.include_router(admin_demo_router, prefix="/api/v1")
     app.include_router(investments_router, prefix="/api/v1")
     app.include_router(exports_router, prefix="/api/v1")
     return app

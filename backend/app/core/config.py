@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     alpha_vantage_api_key: str = ""
     coingecko_api_key: str | None = None
     exchange_rate_api_key: str | None = None
+    twelve_data_api_key: str | None = None
+    finnhub_api_key: str | None = None
+    # AMFI publishes NAVs openly (no key); the feed is opt-in so refresh jobs
+    # never download the full NAV file unless explicitly enabled.
+    amfi_nav_enabled: bool = False
 
     # Market data refresh and retry settings
     market_data_refresh_interval_minutes: int = 60

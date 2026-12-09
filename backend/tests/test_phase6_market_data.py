@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import pytest
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from decimal import Decimal
-from sqlalchemy import select
-from app.db.models import HistoricalMarketPrice, ExchangeRate, EconomicIndicator
+
+import pytest
+
 from tests.conftest import open_rls_session
 
 

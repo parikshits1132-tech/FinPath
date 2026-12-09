@@ -13,7 +13,7 @@ from app.services.market_data.services.price_validation_service import (
     PriceValidationService,
 )
 
-AssetTypeLiteral = Literal["equity", "etf", "crypto", "forex"]
+AssetTypeLiteral = Literal["equity", "etf", "crypto", "forex", "mutual_fund"]
 
 
 class HistoricalDataService:
@@ -65,6 +65,10 @@ class HistoricalDataService:
                 quote_currency=quote.quote_currency,
                 observation_timestamp=quote.market_timestamp,
                 data_frequency=quote.data_frequency,
+                open_price=quote.open_price,
+                high_price=quote.high_price,
+                low_price=quote.low_price,
+                volume=quote.volume,
             )
             if inserted is not None:
                 stored += 1

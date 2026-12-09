@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import MarketPrice
 
-AssetType = Literal["equity", "etf", "crypto", "forex"]
+AssetType = Literal["equity", "etf", "crypto", "forex", "mutual_fund"]
 
 
 class MarketPriceRepository:
@@ -31,6 +31,10 @@ class MarketPriceRepository:
         market_timestamp: datetime,
         provider_asset_id: str | None = None,
         data_status: str = "live",
+        open_price: Decimal | None = None,
+        high_price: Decimal | None = None,
+        low_price: Decimal | None = None,
+        volume: Decimal | None = None,
     ) -> MarketPrice:
         """Insert or update a market price (idempotent by unique constraint)."""
         asset_symbol = asset_symbol.strip().upper()
@@ -47,6 +51,10 @@ class MarketPriceRepository:
             existing.quote_currency = quote_currency
             existing.market_timestamp = market_timestamp
             existing.data_status = data_status
+            existing.open_price = open_price
+            existing.high_price = high_price
+            existing.low_price = low_price
+            existing.volume = volume
             existing.retrieved_at = datetime.now(UTC)
             if provider_asset_id is not None:
                 existing.provider_asset_id = provider_asset_id
@@ -63,6 +71,10 @@ class MarketPriceRepository:
             quote_currency=quote_currency,
             market_timestamp=market_timestamp,
             data_status=data_status,
+            open_price=open_price,
+            high_price=high_price,
+            low_price=low_price,
+            volume=volume,
         )
         self.session.add(price_record)
         await self.session.flush()

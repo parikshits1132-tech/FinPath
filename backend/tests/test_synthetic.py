@@ -26,7 +26,29 @@ def test_generator_is_deterministic_and_dated() -> None:
     assert first.end_month == date(2026, 3, 1)
     assert len(first.transactions) > 300
     assert len(first.assets) == 5 * 2 * 12
-    assert len(first.liabilities) == (3 + 2) * 12  # 3 home loans + 2 auto loans
+    # Personas cycle deterministically: user-000 salaried ... user-004 young.
+    assert [u["persona"] for u in first.users] == [
+        "salaried",
+        "freelancer",
+        "family",
+        "investor",
+        "young_professional",
+    ]
+    loan_types: dict[str, set[str]] = {}
+    for row in first.liabilities:
+        loan_types.setdefault(row["user_key"], set()).add(row["liability_type"])
+    assert loan_types.get("user-000") == {"home_loan"}
+    assert loan_types.get("user-002") == {"home_loan", "education_loan"}
+    assert "user-003" not in loan_types  # investor: no term loan
+    assert loan_types.get("user-004") == {"personal_loan"}
+    assert loan_types.get("user-001", set()) <= {"personal_loan"}
+    # Freelancers invoice clients instead of receiving a salary credit.
+    freelancer_months = {
+        row["transaction_date"][:7]
+        for row in first.transactions
+        if row["user_key"] == "user-001" and row["description_raw"].startswith("CLIENT PAYMENT")
+    }
+    assert len(freelancer_months) >= 6
 
     transaction_dates = {row["transaction_date"] for row in first.transactions}
     assert min(transaction_dates) >= "2025-04-01"

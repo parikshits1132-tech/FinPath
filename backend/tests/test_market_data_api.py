@@ -47,7 +47,19 @@ async def test_provider_status_no_network(
     assert resp.status_code == 200
     body = resp.json()
     names = {p["provider_name"] for p in body}
-    assert names == {"alpha_vantage", "coingecko", "frankfurter"}
+    assert names == {
+        "alpha_vantage",
+        "coingecko",
+        "frankfurter",
+        "twelvedata",
+        "finnhub",
+        "amfi",
+    }
+    # Key-gated providers report unavailable (and make no network call) until configured.
+    for name in ("twelvedata", "finnhub", "amfi"):
+        entry = next(p for p in body if p["provider_name"] == name)
+        assert entry["is_available"] is False
+        assert entry["is_enabled"] is False
     frankfurter = next(p for p in body if p["provider_name"] == "frankfurter")
     assert frankfurter["is_available"] is True
 

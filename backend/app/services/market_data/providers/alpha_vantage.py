@@ -251,6 +251,10 @@ class AlphaVantageProvider(MarketDataProvider):
             retrieved_at=datetime.now(UTC),
             data_frequency="intraday",
             data_status="live",
+            open_price=self._parse_price(quote.get("02. open")),
+            high_price=self._parse_price(quote.get("03. high")),
+            low_price=self._parse_price(quote.get("04. low")),
+            volume=self._parse_price(quote.get("06. volume")),
         )
 
     async def get_multiple_prices(
@@ -343,6 +347,10 @@ class AlphaVantageProvider(MarketDataProvider):
                     retrieved_at=datetime.now(UTC),
                     data_frequency="daily",
                     data_status="live",
+                    open_price=self._parse_price(values.get("1. open")),
+                    high_price=self._parse_price(values.get("2. high")),
+                    low_price=self._parse_price(values.get("3. low")),
+                    volume=self._parse_price(values.get("5. volume")),
                 )
             )
         return sorted(results, key=lambda q: q.market_timestamp)

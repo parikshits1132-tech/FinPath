@@ -100,7 +100,7 @@ export default function DashboardPage() {
   const seriesQuery = useQuery({
     queryKey: ["analytics", "cash-flow", "dashboard", month],
     queryFn: () =>
-      api.get<CashFlowSeries>(`/analytics/cash-flow?months=${WINDOW_MONTHS}&end_month=${month}-01`),
+      api.get<CashFlowSeries>(`/dashboard/cash-flow?months=${WINDOW_MONTHS}&end_month=${month}-01`),
   });
   const cashFlowQuery = useQuery({
     queryKey: ["cash-flow", month],
@@ -124,7 +124,7 @@ export default function DashboardPage() {
   });
   const netWorthQuery = useQuery({
     queryKey: ["net-worth", 12],
-    queryFn: () => api.get<NetWorthSeries>("/net-worth?months=12"),
+    queryFn: () => api.get<NetWorthSeries>("/dashboard/net-worth?months=12"),
   });
   const insightsQuery = useQuery({
     queryKey: ["insights", month],

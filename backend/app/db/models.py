@@ -803,6 +803,12 @@ class MarketPrice(Base):
     data_status: Mapped[str] = mapped_column(
         Text, nullable=False, server_default=text("'live'")
     )
+    # Optional session OHLCV as reported by the provider (migration 0012);
+    # NULL means the provider did not report it — never estimated.
+    open_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+    high_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+    low_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+    volume: Mapped[Decimal | None] = mapped_column(Numeric(24, 4), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -840,6 +846,10 @@ class HistoricalMarketPrice(Base):
     data_frequency: Mapped[str] = mapped_column(
         Text, nullable=False, server_default=text("'daily'")
     )
+    open_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+    high_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+    low_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+    volume: Mapped[Decimal | None] = mapped_column(Numeric(24, 4), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

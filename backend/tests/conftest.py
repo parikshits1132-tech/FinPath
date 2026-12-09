@@ -41,7 +41,12 @@ async def reset_test_data() -> AsyncIterator[None]:
     sync_engine = create_engine(settings.migration_database_url)
     try:
         with sync_engine.begin() as conn:
-            conn.execute(text("DELETE FROM users WHERE email LIKE '%@example.com'"))
+            conn.execute(
+                text(
+                    "DELETE FROM users WHERE email LIKE '%@example.com' "
+                    "OR email LIKE '%@finpath.demo'"
+                )
+            )
             conn.execute(text("DELETE FROM transaction_categories WHERE is_system = false"))
             # Global (non user-scoped) market data tables are not cleaned by the
             # user cascade, so clear them explicitly to keep tests isolated.

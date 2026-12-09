@@ -9,7 +9,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-AssetType = Literal["equity", "etf", "crypto", "forex"]
+AssetType = Literal["equity", "etf", "crypto", "forex", "mutual_fund"]
 DataStatus = Literal["live", "stale", "unavailable", "error"]
 MappingStatus = Literal["active", "inactive", "unverified", "error"]
 
@@ -29,6 +29,10 @@ class MarketPriceRead(BaseModel):
     market_timestamp: datetime
     retrieved_at: datetime
     data_status: DataStatus
+    open_price: Decimal | None = None
+    high_price: Decimal | None = None
+    low_price: Decimal | None = None
+    volume: Decimal | None = None
     created_at: datetime
 
 
@@ -46,6 +50,10 @@ class MarketPriceQuote(BaseModel):
     retrieved_at: datetime
     data_frequency: str = "intraday"
     data_status: DataStatus = "live"
+    open_price: Decimal | None = None
+    high_price: Decimal | None = None
+    low_price: Decimal | None = None
+    volume: Decimal | None = None
 
 
 class ExchangeRateRead(BaseModel):

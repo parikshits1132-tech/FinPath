@@ -32,7 +32,7 @@ from app.services.market_data.providers.base import MarketDataQuote, ProviderErr
 from app.services.market_data.services.market_data_service import MarketDataService
 
 logger = logging.getLogger("finpath.market_data.job")
-AssetTypeLiteral = Literal["equity", "etf", "crypto", "forex"]
+AssetTypeLiteral = Literal["equity", "etf", "crypto", "forex", "mutual_fund"]
 RefreshStatus = Literal["running", "success", "partial", "failed", "skipped"]
 
 

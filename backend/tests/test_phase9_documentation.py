@@ -5,7 +5,6 @@ Validates that all architectural documentation and catalog files accurately refl
 
 from __future__ import annotations
 
-import pytest
 from pathlib import Path
 
 
