@@ -144,6 +144,14 @@ vi.mock("../api", () => ({
           investments_note: "Investments module coming soon.",
         });
       }
+      if (path.startsWith("/dashboard/currency-exposure")) {
+        return Promise.resolve({
+          reporting_currency: "INR",
+          as_of: "2026-12-01T00:00:00Z",
+          total_financial_assets_inr: "750000.0000",
+          exposures: [],
+        });
+      }
       return Promise.resolve([]);
     }),
   },

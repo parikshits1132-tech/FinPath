@@ -37,13 +37,7 @@ import { Input, Select } from "../components/ui/input";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/states";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { formatDate, formatMoney, formatPercent } from "../lib/format";
-import type {
-  AllocationSlice,
-  Asset,
-  AssetClass,
-  Liability,
-  LiabilityType,
-} from "../types";
+import type { Allocation, Asset, AssetClass, Liability, LiabilityType } from "../types";
 
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: "cash", label: "Cash" },
@@ -132,20 +126,6 @@ const emptyLiability: LiabilityForm = {
   secured_asset_id: "",
 };
 
-function toSlices(
-  groups: { label: string; amount: number }[],
-  total: number,
-): AllocationSlice[] {
-  return groups
-    .filter((group) => group.amount > 0)
-    .sort((a, b) => b.amount - a.amount)
-    .map((group) => ({
-      label: group.label,
-      amount: group.amount.toFixed(4),
-      percent: total > 0 ? (group.amount / total) * 100 : 0,
-    }));
-}
-
 export default function PortfolioPage() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"assets" | "liabilities">("assets");
@@ -161,6 +141,10 @@ export default function PortfolioPage() {
   const liabilitiesQuery = useQuery({
     queryKey: ["liabilities"],
     queryFn: () => api.get<Liability[]>("/liabilities"),
+  });
+  const allocationQuery = useQuery({
+    queryKey: ["analytics", "allocation", "portfolio"],
+    queryFn: () => api.get<Allocation>("/analytics/allocation"),
   });
 
   const assets = assetsQuery.data ?? [];
@@ -301,13 +285,10 @@ export default function PortfolioPage() {
     setLiabilityOpen(true);
   }
 
-  const assetsTotal = assets.reduce((sum, asset) => sum + Number(asset.current_value), 0);
-  const liabilitiesTotal = liabilities.reduce(
-    (sum, liability) => sum + Number(liability.principal_outstanding),
-    0,
-  );
-  const net = assetsTotal - liabilitiesTotal;
-  const debtToAssets = assetsTotal > 0 ? (liabilitiesTotal / assetsTotal) * 100 : null;
+  const assetsTotal = Number(allocationQuery.data?.assets_total ?? 0);
+  const liabilitiesTotal = Number(allocationQuery.data?.liabilities_total ?? 0);
+  const net = Number(allocationQuery.data?.net_worth ?? 0);
+  const debtToAssets = allocationQuery.data?.debt_to_assets_percent ?? null;
 
   const assetGroups = assetClasses.map((item) => ({
     label: item.label,
@@ -322,8 +303,9 @@ export default function PortfolioPage() {
       .reduce((sum, liability) => sum + Number(liability.principal_outstanding), 0),
   }));
 
-  const isLoading = assetsQuery.isLoading || liabilitiesQuery.isLoading;
-  const isError = assetsQuery.isError || liabilitiesQuery.isError;
+  const isLoading =
+    assetsQuery.isLoading || liabilitiesQuery.isLoading || allocationQuery.isLoading;
+  const isError = assetsQuery.isError || liabilitiesQuery.isError || allocationQuery.isError;
   const errorMessage = assetsQuery.isError
     ? assetsQuery.error instanceof Error
       ? assetsQuery.error.message

@@ -47,6 +47,7 @@ class UserRead(BaseModel):
     full_name: str
     base_currency: str
     is_active: bool
+    is_demo: bool = False
     created_at: datetime
 
 

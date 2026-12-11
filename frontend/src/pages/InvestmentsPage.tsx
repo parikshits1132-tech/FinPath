@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   FileSpreadsheet,
+  Info,
   LineChart,
   PieChart,
   RefreshCw,
@@ -15,6 +16,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 import { api } from "../api";
+import { AllocationDonut } from "../components/charts/donut-charts";
 import { InvestmentPerformanceChart } from "../components/charts/performance-chart";
 import { ConfirmationDialog } from "../components/shared/confirmation-dialog";
 import { MetricCard, PercentageChange } from "../components/shared/metric-card";
@@ -23,18 +25,28 @@ import { DataTable } from "../components/tables/data-table";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../components/ui/dialog";
 import { FormField } from "../components/ui/form-field";
 import { Select } from "../components/ui/input";
 import { EmptyState, ErrorState, LoadingState, MetricSkeleton } from "../components/ui/states";
 import { formatDate, formatMoney, formatPercent } from "../lib/format";
 import type {
+  CurrencyExposure,
   HoldingAction,
   HoldingValuation,
   HoldingsPreview,
   ImportBatch,
+  InvestmentAllocation,
   InvestmentPerformance,
   PortfolioValuation,
   PriceStatus,
+  ProviderStatus,
   RefreshResult,
 } from "../types";
 
@@ -66,6 +78,39 @@ const ACTION_LABEL: Record<HoldingAction, string> = {
   no_change: "No change",
 };
 
+const PROVIDER_STATUS_VARIANT: Record<ProviderStatus, "success" | "warning" | "danger"> = {
+  active: "success",
+  unverified: "warning",
+  unavailable: "danger",
+};
+
+const PROVIDER_STATUS_LABEL: Record<ProviderStatus, string> = {
+  active: "Provider verified",
+  unverified: "Coverage unverified",
+  unavailable: "No provider coverage",
+};
+
+const ASSET_TYPE_LABEL: Record<string, string> = {
+  equity: "Equity",
+  etf: "ETF",
+  mutual_fund: "Mutual fund",
+  crypto: "Crypto",
+  forex: "Forex",
+};
+
+function providerLabel(provider: string): string {
+  return (
+    {
+      alpha_vantage: "Alpha Vantage",
+      finnhub: "Finnhub",
+      twelvedata: "Twelve Data",
+      coingecko: "CoinGecko",
+      amfi: "AMFI",
+      frankfurter: "Frankfurter",
+    }[provider] ?? provider
+  );
+}
+
 function moneyOrDash(value: string | null | undefined): string {
   return value === null || value === undefined || value === "" ? "—" : formatMoney(value);
 }
@@ -76,6 +121,7 @@ export default function InvestmentsPage() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<HoldingsPreview | null>(null);
   const [result, setResult] = useState<ImportBatch | null>(null);
+  const [selected, setSelected] = useState<HoldingValuation | null>(null);
 
   const portfolioQuery = useQuery({
     queryKey: ["investments", "portfolio"],
@@ -84,6 +130,14 @@ export default function InvestmentsPage() {
   const performanceQuery = useQuery({
     queryKey: ["investments", "performance"],
     queryFn: () => api.get<InvestmentPerformance>("/investments/performance"),
+  });
+  const allocationQuery = useQuery({
+    queryKey: ["investments", "allocation"],
+    queryFn: () => api.get<InvestmentAllocation>("/investments/allocation"),
+  });
+  const exposureQuery = useQuery({
+    queryKey: ["investments", "currency-exposure"],
+    queryFn: () => api.get<CurrencyExposure>("/dashboard/currency-exposure"),
   });
 
   function buildForm(): FormData {
@@ -180,17 +234,39 @@ export default function InvestmentsPage() {
       {
         accessorKey: "symbol",
         header: "Symbol",
-        cell: ({ row }) => <strong className="nowrap">{row.original.symbol}</strong>,
+        cell: ({ row }) => (
+          <div className="ui-table-identity">
+            <strong className="nowrap">{row.original.symbol}</strong>
+            <small className="ui-muted">
+              {row.original.exchange ? `${row.original.exchange} · ` : ""}
+              {providerLabel(row.original.provider)}
+            </small>
+            {row.original.is_simulated && (
+              <Badge variant="ai">Simulated</Badge>
+            )}
+          </div>
+        ),
       },
       {
         accessorKey: "name",
         header: "Name",
-        cell: ({ row }) => <span>{row.original.name}</span>,
+        cell: ({ row }) => (
+          <div className="ui-table-identity">
+            <span>{row.original.name}</span>
+            <small className="ui-muted">
+              {PROVIDER_STATUS_LABEL[row.original.provider_status]}
+            </small>
+          </div>
+        ),
       },
       {
         accessorKey: "asset_type",
         header: "Class",
-        cell: ({ row }) => <Badge variant="outline">{row.original.asset_type}</Badge>,
+        cell: ({ row }) => (
+          <Badge variant="outline">
+            {ASSET_TYPE_LABEL[row.original.asset_type] ?? row.original.asset_type}
+          </Badge>
+        ),
       },
       {
         accessorKey: "quantity",
@@ -215,7 +291,12 @@ export default function InvestmentsPage() {
             <Badge variant={PRICE_STATUS_VARIANT[row.original.price_status]}>
               {PRICE_STATUS_LABEL[row.original.price_status]}
             </Badge>{" "}
-            <small className="ui-muted">{moneyOrDash(row.original.market_price)}</small>
+            <small className="ui-muted">
+              {moneyOrDash(row.original.market_price)}{" "}
+              {row.original.market_price && row.original.price_currency
+                ? row.original.price_currency
+                : ""}
+            </small>
           </span>
         ),
       },
@@ -240,6 +321,22 @@ export default function InvestmentsPage() {
             </span>
           );
         },
+      },
+      {
+        id: "details",
+        header: "",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSelected(row.original)}
+            aria-label={`View provenance for ${row.original.symbol}`}
+          >
+            <Info size={14} aria-hidden="true" />
+            Details
+          </Button>
+        ),
       },
     ],
     [],
@@ -370,6 +467,20 @@ export default function InvestmentsPage() {
         <>
           {summary}
 
+          {(portfolio?.simulated_holdings ?? 0) > 0 && (
+            <div className="ui-preview" role="status">
+              <div className="filters-actions">
+                <strong>Simulated demo positions</strong>
+                <Badge variant="ai">{portfolio?.simulated_holdings} simulated</Badge>
+              </div>
+              <p className="ui-muted">
+                The company/scheme identities below are real and priced by the named provider.
+                Quantities, purchase dates and cost bases are generated for the demo and are not
+                evidence that anyone owns these securities.
+              </p>
+            </div>
+          )}
+
           {(coverage?.unpriced_holdings ?? 0) > 0 && (
             <div className="ui-preview" role="status">
               <div className="filters-actions">
@@ -412,6 +523,155 @@ export default function InvestmentsPage() {
           </Card>
         </>
       )}
+
+      <div className="ui-module-grid">
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Allocation</CardTitle>
+              <p className="ui-card-description">
+                Market value by asset class, using valued holdings only. Unpriced positions never
+                enter the total.
+              </p>
+            </div>
+            <Badge variant="outline">{allocationQuery.data?.by_asset_type.length ?? 0} classes</Badge>
+          </CardHeader>
+          <CardContent>
+            {allocationQuery.isLoading ? (
+              <LoadingState label="Loading allocation" rows={3} />
+            ) : allocationQuery.isError ? (
+              <ErrorState
+                message={
+                  allocationQuery.error instanceof Error
+                    ? allocationQuery.error.message
+                    : "Could not load allocation."
+                }
+                onRetry={() => void allocationQuery.refetch()}
+              />
+            ) : (allocationQuery.data?.by_asset_type.length ?? 0) === 0 ? (
+              <EmptyState
+                title="No priced holdings"
+                description="Allocation appears once at least one holding has a stored price."
+              />
+            ) : (
+              <div className="ui-stack">
+                <AllocationDonut
+                  slices={(allocationQuery.data?.by_asset_type ?? []).map((item) => ({
+                    label: item.label,
+                    amount: item.market_value_inr,
+                    percent: item.percent,
+                  }))}
+                  ariaLabel="Investment allocation by asset class"
+                />
+                {(allocationQuery.data?.unpriced_symbols.length ?? 0) > 0 && (
+                  <p className="ui-muted">
+                    Excluded (unpriced): {allocationQuery.data?.unpriced_symbols.join(", ")}
+                  </p>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Currency exposure</CardTitle>
+              <p className="ui-card-description">
+                Original-currency value, the FX rate used, and the INR equivalent. Unpriced or
+                FX-missing holdings are counted but never valued at zero.
+              </p>
+            </div>
+            <Badge variant="outline">
+              {exposureQuery.data?.total_financial_assets_inr
+                ? formatMoney(exposureQuery.data.total_financial_assets_inr)
+                : "—"}
+            </Badge>
+          </CardHeader>
+          <CardContent>
+            {exposureQuery.isLoading ? (
+              <LoadingState label="Loading currency exposure" rows={3} />
+            ) : exposureQuery.isError ? (
+              <ErrorState
+                message={
+                  exposureQuery.error instanceof Error
+                    ? exposureQuery.error.message
+                    : "Could not load currency exposure."
+                }
+                onRetry={() => void exposureQuery.refetch()}
+              />
+            ) : (exposureQuery.data?.exposures.length ?? 0) === 0 ? (
+              <EmptyState title="No exposure yet" description="Add holdings to see currency mix." />
+            ) : (
+              <div className="table-wrap">
+                <table className="ui-table">
+                  <thead>
+                    <tr>
+                      <th>Currency</th>
+                      <th>Original value</th>
+                      <th>FX → INR</th>
+                      <th>INR value</th>
+                      <th>Share</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(exposureQuery.data?.exposures ?? []).map((bucket) => (
+                      <tr key={bucket.currency}>
+                        <td>
+                          <strong>{bucket.currency}</strong>
+                          <br />
+                          <small className="ui-muted">
+                            {bucket.holdings_count} holding{bucket.holdings_count === 1 ? "" : "s"}
+                          </small>
+                        </td>
+                        <td className="nowrap">
+                          {bucket.original_value === null ? "—" : formatMoney(bucket.original_value)}
+                        </td>
+                        <td className="nowrap">
+                          {bucket.exchange_rate === null ? (
+                            <span className="ui-muted">—</span>
+                          ) : (
+                            <>
+                              {bucket.currency === "INR" ? "1.0000" : bucket.exchange_rate}
+                              <br />
+                              <small className="ui-muted">
+                                {bucket.rate_provider ?? "—"}
+                                {bucket.rate_timestamp
+                                  ? ` · ${formatDate(bucket.rate_timestamp)}`
+                                  : ""}
+                              </small>
+                            </>
+                          )}
+                        </td>
+                        <td className="nowrap">{moneyOrDash(bucket.reporting_value_inr)}</td>
+                        <td className="nowrap">
+                          {formatPercent(bucket.percent_of_financial_assets)}
+                        </td>
+                        <td>
+                          <span className="ui-chip-row">
+                            {bucket.unpriced_count > 0 && (
+                              <Badge variant="neutral">{bucket.unpriced_count} unpriced</Badge>
+                            )}
+                            {bucket.fx_unavailable_count > 0 && (
+                              <Badge variant="info">
+                                {bucket.fx_unavailable_count} FX missing
+                              </Badge>
+                            )}
+                            {bucket.unpriced_count === 0 && bucket.fx_unavailable_count === 0 && (
+                              <Badge variant="success">Priced</Badge>
+                            )}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="ui-module-grid">
         <Card id="holdings-import">
@@ -778,6 +1038,128 @@ export default function InvestmentsPage() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
+        <DialogContent>
+          {selected && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {selected.symbol} · {selected.name}
+                </DialogTitle>
+                <DialogDescription>
+                  Instrument identity, provider lineage and the exact stored values used for this
+                  position. Nothing here is estimated beyond the labelled simulated cost basis.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="ui-stack">
+                <div className="ui-chip-row">
+                  <Badge variant="outline">
+                    {ASSET_TYPE_LABEL[selected.asset_type] ?? selected.asset_type}
+                  </Badge>
+                  <Badge variant={PROVIDER_STATUS_VARIANT[selected.provider_status]}>
+                    {PROVIDER_STATUS_LABEL[selected.provider_status]}
+                  </Badge>
+                  <Badge variant={PRICE_STATUS_VARIANT[selected.price_status]}>
+                    {PRICE_STATUS_LABEL[selected.price_status]}
+                  </Badge>
+                  {selected.is_simulated && <Badge variant="ai">Simulated position</Badge>}
+                </div>
+
+                <div className="stat-grid stat-grid-4">
+                  <article className="stat-card">
+                    <span>Market value</span>
+                    <strong>{moneyOrDash(selected.market_value_inr)}</strong>
+                  </article>
+                  <article className="stat-card">
+                    <span>Cost basis</span>
+                    <strong>{moneyOrDash(selected.cost_basis_inr)}</strong>
+                  </article>
+                  <article className="stat-card">
+                    <span>Unrealised</span>
+                    <strong>{moneyOrDash(selected.unrealised_gain_inr)}</strong>
+                  </article>
+                  <article className="stat-card">
+                    <span>Return</span>
+                    <strong>{formatPercent(selected.unrealised_gain_percent, true)}</strong>
+                  </article>
+                </div>
+
+                <table className="ui-table">
+                  <tbody>
+                    <tr>
+                      <th scope="row">Provider</th>
+                      <td>{providerLabel(selected.provider)}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Provider asset ID</th>
+                      <td>{selected.provider_asset_id ?? "—"}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Exchange / venue</th>
+                      <td>{selected.exchange ?? "—"}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Quote currency</th>
+                      <td>{selected.quote_currency}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">ISIN</th>
+                      <td>{selected.isin ?? "—"}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Quantity</th>
+                      <td>{selected.quantity}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Average cost</th>
+                      <td>
+                        {moneyOrDash(selected.average_cost_per_unit)} {selected.cost_currency}
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Purchased</th>
+                      <td>{selected.purchased_at ? formatDate(selected.purchased_at) : "—"}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Market price</th>
+                      <td>
+                        {moneyOrDash(selected.market_price)}{" "}
+                        {selected.price_currency ?? ""}
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Price timestamp</th>
+                      <td>{selected.price_timestamp ? formatDate(selected.price_timestamp) : "—"}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Retrieved at</th>
+                      <td>
+                        {selected.price_retrieved_at
+                          ? formatDate(selected.price_retrieved_at)
+                          : "—"}
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">FX rate → INR</th>
+                      <td>{selected.fx_rate ?? "—"}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Market value (original)</th>
+                      <td>
+                        {moneyOrDash(selected.market_value)} {selected.price_currency ?? ""}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {selected.notes && <p className="ui-muted">{selected.notes}</p>}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

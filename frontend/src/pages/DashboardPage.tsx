@@ -39,11 +39,11 @@ import { staggerGridVariants, staggerItemVariants } from "../lib/motion";
 import type {
   Account,
   Allocation,
-  Budget,
   CashFlow,
-  CashFlowPoint,
   CashFlowSeries,
-  Goal,
+  CurrencyExposure,
+  DashboardBudgets,
+  DashboardGoals,
   InsightSeverity,
   InsightsBundle,
   NetWorthSeries,
@@ -54,35 +54,8 @@ type PeriodView = "month" | "year";
 
 const WINDOW_MONTHS = 24;
 
-function percentChange(current: number, previous: number | null): number | null {
-  if (previous === null || previous === 0 || !Number.isFinite(previous)) return null;
-  return ((current - previous) / Math.abs(previous)) * 100;
-}
-
-function aggregateByYear(points: CashFlowPoint[]): CashFlowPoint[] {
-  const buckets = new Map<string, CashFlowPoint>();
-  for (const point of points) {
-    const year = point.month.slice(0, 4);
-    const existing = buckets.get(year);
-    if (!existing) {
-      buckets.set(year, { ...point, month: year });
-      continue;
-    }
-    const income = Number(existing.income) + Number(point.income);
-    const expenses = Number(existing.expenses) + Number(point.expenses);
-    const net = Number(existing.net) + Number(point.net);
-    buckets.set(year, {
-      month: year,
-      income: income.toFixed(4),
-      expenses: expenses.toFixed(4),
-      net: net.toFixed(4),
-      savings_rate: income > 0 ? Number(((net / income) * 100).toFixed(2)) : 0,
-      transfers_excluded: (
-        Number(existing.transfers_excluded) + Number(point.transfers_excluded)
-      ).toFixed(4),
-    });
-  }
-  return [...buckets.values()].sort((a, b) => a.month.localeCompare(b.month));
+function yearLabel(value: string): string {
+  return value.slice(0, 4);
 }
 
 function severityVariant(severity: InsightSeverity) {
@@ -98,9 +71,11 @@ export default function DashboardPage() {
   const reducedMotion = useReducedMotion();
 
   const seriesQuery = useQuery({
-    queryKey: ["analytics", "cash-flow", "dashboard", month],
+    queryKey: ["dashboard", "cash-flow", view, month],
     queryFn: () =>
-      api.get<CashFlowSeries>(`/dashboard/cash-flow?months=${WINDOW_MONTHS}&end_month=${month}-01`),
+      api.get<CashFlowSeries>(
+        `/dashboard/cash-flow?months=${view === "month" ? 12 : WINDOW_MONTHS}&end_month=${month}-01&granularity=${view}`,
+      ),
   });
   const cashFlowQuery = useQuery({
     queryKey: ["cash-flow", month],
@@ -119,8 +94,8 @@ export default function DashboardPage() {
     queryFn: () => api.get<Account[]>("/accounts?include_inactive=false"),
   });
   const budgetsQuery = useQuery({
-    queryKey: ["budgets", month],
-    queryFn: () => api.get<Budget[]>(`/budgets?month=${month}-01`),
+    queryKey: ["dashboard", "budgets", month],
+    queryFn: () => api.get<DashboardBudgets>(`/dashboard/budgets?month=${month}-01`),
   });
   const netWorthQuery = useQuery({
     queryKey: ["net-worth", 12],
@@ -131,60 +106,46 @@ export default function DashboardPage() {
     queryFn: () => api.get<InsightsBundle>(`/insights?month=${month}-01`),
   });
   const goalsQuery = useQuery({
-    queryKey: ["goals"],
-    queryFn: () => api.get<Goal[]>("/goals"),
+    queryKey: ["dashboard", "goals"],
+    queryFn: () => api.get<DashboardGoals>("/dashboard/goals"),
   });
   const allocationQuery = useQuery({
     queryKey: ["analytics", "allocation", month],
     queryFn: () => api.get<Allocation>(`/analytics/allocation?month=${month}-01`),
   });
+  const currencyExposureQuery = useQuery({
+    queryKey: ["dashboard", "currency-exposure"],
+    queryFn: () => api.get<CurrencyExposure>("/dashboard/currency-exposure"),
+  });
 
-  const monthlyPoints = useMemo(
-    () => (seriesQuery.data?.points ?? []).slice(-12),
-    [seriesQuery.data],
-  );
-  const yearlyPoints = useMemo(
-    () => aggregateByYear(seriesQuery.data?.points ?? []),
-    [seriesQuery.data],
-  );
-  const chartPoints = view === "month" ? monthlyPoints : yearlyPoints;
+  const chartPoints = seriesQuery.data?.points ?? [];
 
   const selectedYear = month.slice(0, 4);
   const currentPoint =
     view === "month"
-      ? monthlyPoints.find((point) => point.month.startsWith(month)) ?? null
-      : yearlyPoints.find((point) => point.month === selectedYear) ?? null;
-  const previousPoint = useMemo(() => {
-    if (view === "month") {
-      const index = monthlyPoints.findIndex((point) => point.month.startsWith(month));
-      return index > 0 ? monthlyPoints[index - 1] : null;
-    }
-    return yearlyPoints.find((point) => point.month === String(Number(selectedYear) - 1)) ?? null;
-  }, [view, monthlyPoints, yearlyPoints, month, selectedYear]);
+      ? (chartPoints.find((point) => point.month.slice(0, 7) === month) ?? null)
+      : (chartPoints.find((point) => point.month.slice(0, 4) === selectedYear) ?? null);
 
   const latest = netWorthQuery.data?.latest ?? null;
   const snapshots = netWorthQuery.data?.snapshots ?? [];
-  const previousSnapshot = snapshots.length > 1 ? snapshots[snapshots.length - 2] : null;
-  const netWorthChange = latest
-    ? percentChange(
-        Number(latest.net_worth),
-        previousSnapshot ? Number(previousSnapshot.net_worth) : null,
-      )
-    : null;
+  const netWorthChange = netWorthQuery.data?.trend.change_percent ?? null;
+  const netWorthChangeStart = netWorthQuery.data?.trend.start_month ?? null;
 
-  const budgets = budgetsQuery.data ?? [];
-  const budgetLimit = budgets.reduce((sum, budget) => sum + Number(budget.limit_amount), 0);
-  const budgetSpent = budgets.reduce((sum, budget) => sum + Number(budget.spent_amount), 0);
-  const budgetPercent = budgetLimit > 0 ? Math.min(150, (budgetSpent / budgetLimit) * 100) : 0;
-  const overBudget = budgets.filter((budget) => budget.is_over_budget);
+  const budgetData = budgetsQuery.data;
+  const budgets = budgetData?.budgets ?? [];
+  const budgetLimit = Number(budgetData?.total_limit ?? 0);
+  const budgetSpent = Number(budgetData?.total_spent ?? 0);
+  const budgetPercent = Math.min(150, budgetData?.utilisation_percent ?? 0);
+  const overBudgetCount = budgetData?.over_budget_count ?? 0;
   const topBudgets = [...budgets]
     .sort((a, b) => b.percent_used - a.percent_used)
     .slice(0, 4);
 
-  const goals = goalsQuery.data ?? [];
-  const goalTarget = goals.reduce((sum, goal) => sum + Number(goal.target_amount), 0);
-  const goalSaved = goals.reduce((sum, goal) => sum + Number(goal.current_amount), 0);
-  const goalPercent = goalTarget > 0 ? Math.min(100, (goalSaved / goalTarget) * 100) : 0;
+  const goalData = goalsQuery.data;
+  const goals = goalData?.goals ?? [];
+  const goalTarget = Number(goalData?.total_target ?? 0);
+  const goalSaved = Number(goalData?.total_current ?? 0);
+  const goalPercent = goalData?.overall_progress_percent ?? 0;
 
   const expenseCategories = useMemo(
     () =>
@@ -194,10 +155,7 @@ export default function DashboardPage() {
         .slice(0, 8),
     [cashFlowQuery.data],
   );
-  const expenseTotal = expenseCategories.reduce(
-    (sum, category) => sum + Math.abs(Number(category.amount)),
-    0,
-  );
+  const expenseTotal = Number(cashFlowQuery.data?.expenses ?? 0);
 
   const recurring = (cashFlowQuery.data?.by_category ?? []).filter(
     (category) => category.kind === "expense" && category.transaction_count > 1,
@@ -291,11 +249,13 @@ export default function DashboardPage() {
                 }
                 change={netWorthChange}
                 changeLabel={
-                  netWorthChange !== null
-                    ? "vs previous snapshot"
-                    : latest
-                      ? "first snapshot"
-                      : undefined
+                  netWorthChange !== null && netWorthChangeStart
+                    ? `vs ${formatMonth(netWorthChangeStart)}`
+                    : netWorthChange !== null
+                      ? "over the window"
+                      : latest
+                        ? "first snapshot"
+                        : undefined
                 }
                 hint={
                   latest
@@ -316,16 +276,11 @@ export default function DashboardPage() {
                     "—"
                   )
                 }
-                change={
-                  currentPoint
-                    ? percentChange(
-                        Number(currentPoint.income),
-                        previousPoint ? Number(previousPoint.income) : null,
-                      )
-                    : null
-                }
+                change={currentPoint?.income_change_percent ?? null}
                 changeLabel={
-                  previousPoint ? `vs ${view === "month" ? "last month" : "last year"}` : undefined
+                  currentPoint?.income_change_percent != null
+                    ? `vs ${view === "month" ? "last month" : "last year"}`
+                    : undefined
                 }
                 hint={currentPoint ? "Transfers excluded" : "No income recorded"}
                 tooltip="Credits classified as income. Transfers between your own accounts are excluded."
@@ -342,16 +297,11 @@ export default function DashboardPage() {
                     "—"
                   )
                 }
-                change={
-                  currentPoint
-                    ? percentChange(
-                        Number(currentPoint.expenses),
-                        previousPoint ? Number(previousPoint.expenses) : null,
-                      )
-                    : null
-                }
+                change={currentPoint?.expenses_change_percent ?? null}
                 changeLabel={
-                  previousPoint ? `vs ${view === "month" ? "last month" : "last year"}` : undefined
+                  currentPoint?.expenses_change_percent != null
+                    ? `vs ${view === "month" ? "last month" : "last year"}`
+                    : undefined
                 }
                 invertChange
                 hint={currentPoint ? "Transfers excluded" : "No spending recorded"}
@@ -364,11 +314,11 @@ export default function DashboardPage() {
                 icon={PiggyBank}
                 value={currentPoint ? formatPercent(currentPoint.savings_rate) : "—"}
                 change={
-                  currentPoint && previousPoint
-                    ? Number((currentPoint.savings_rate - previousPoint.savings_rate).toFixed(2))
-                    : null
+                  currentPoint?.savings_rate_change != null ? currentPoint.savings_rate_change : null
                 }
-                changeLabel={previousPoint ? "percentage points" : undefined}
+                changeLabel={
+                  currentPoint?.savings_rate_change != null ? "percentage points" : undefined
+                }
                 hint={currentPoint ? `Net ${formatMoney(currentPoint.net)}` : "Not enough data"}
                 tooltip="Net cash flow divided by income, excluding transfers. Shown as a share of income, not a promise of returns."
               />
@@ -393,7 +343,7 @@ export default function DashboardPage() {
               ) : (
                 <CashFlowChart
                   points={chartPoints}
-                  labelFormatter={view === "year" ? (value) => value : formatMonthShort}
+                  labelFormatter={view === "year" ? yearLabel : formatMonthShort}
                 />
               )}
             </ChartCard>
@@ -495,15 +445,15 @@ export default function DashboardPage() {
                     <span>
                       <strong>{formatMoney(budgetSpent)}</strong> of {formatMoney(budgetLimit)}
                     </span>
-                    <Badge variant={overBudget.length > 0 ? "danger" : "success"}>
-                      {overBudget.length > 0
-                        ? `${overBudget.length} over budget`
+                    <Badge variant={overBudgetCount > 0 ? "danger" : "success"}>
+                      {overBudgetCount > 0
+                        ? `${overBudgetCount} over budget`
                         : `${budgetPercent.toFixed(0)}% used`}
                     </Badge>
                   </div>
                   <Progress
                     value={budgetPercent}
-                    tone={overBudget.length > 0 ? "danger" : "primary"}
+                    tone={overBudgetCount > 0 ? "danger" : "primary"}
                   />
                   <div className="ui-budget-list">
                     {topBudgets.map((budget) => {
@@ -522,6 +472,64 @@ export default function DashboardPage() {
                       );
                     })}
                   </div>
+                </div>
+              )}
+            </ChartCard>
+
+            <ChartCard
+              className="ui-span-4"
+              title="Currency exposure"
+              description="Holdings by currency, converted to INR at stored FX rates"
+            >
+              {currencyExposureQuery.isLoading ? (
+                <Skeleton className="ui-skeleton-block" />
+              ) : currencyExposureQuery.isError ? (
+                <EmptyState
+                  title="Could not load currency exposure"
+                  description="Exchange-rate data is unavailable right now."
+                />
+              ) : !currencyExposureQuery.data?.exposures.length ? (
+                <EmptyState
+                  title="No investments yet"
+                  description="Currency exposure appears once you hold investments."
+                />
+              ) : (
+                <div className="ui-budget-list">
+                  {currencyExposureQuery.data.exposures.map((bucket) => (
+                    <div className="ui-budget-row" key={bucket.currency}>
+                      <div className="ui-budget-row-head">
+                        <span>
+                          {bucket.currency}
+                          {bucket.original_value !== null && (
+                            <> · {bucket.original_value} {bucket.currency}</>
+                          )}
+                        </span>
+                        <span>
+                          {bucket.reporting_value_inr !== null
+                            ? formatMoney(bucket.reporting_value_inr)
+                            : "FX unavailable"}
+                        </span>
+                      </div>
+                      <div className="ui-card-description">
+                        {bucket.exchange_rate !== null
+                          ? `1 ${bucket.currency} = ₹${bucket.exchange_rate} · ${bucket.rate_provider ?? "stored rate"}`
+                          : bucket.fx_unavailable_count > 0
+                            ? "No stored exchange rate"
+                            : "Reporting currency"}
+                        {bucket.percent_of_financial_assets !== null &&
+                          ` · ${bucket.percent_of_financial_assets.toFixed(1)}% of financial assets`}
+                        {bucket.unpriced_count > 0 &&
+                          ` · ${bucket.unpriced_count} unpriced`}
+                      </div>
+                      {bucket.reporting_value_inr !== null &&
+                        bucket.percent_of_financial_assets !== null && (
+                          <Progress
+                            value={Math.min(100, bucket.percent_of_financial_assets)}
+                            tone="primary"
+                          />
+                        )}
+                    </div>
+                  ))}
                 </div>
               )}
             </ChartCard>

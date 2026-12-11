@@ -53,18 +53,24 @@ async def cash_flow_series(
     *,
     months: int = 12,
     end_month: date | None = None,
+    granularity: str = "month",
 ) -> CashFlowSeries:
-    """Return ``months`` consecutive monthly cash-flow points, oldest first."""
+    """Return ``months`` consecutive cash-flow points, oldest first.
+
+    ``granularity="year"`` aggregates the same transfer-aware monthly figures
+    by calendar year on the server, so the frontend never performs financial
+    aggregation itself.
+    """
     end = first_of_month(end_month or date.today())
     start = end
     for _ in range(max(months - 1, 0)):
         start = previous_month(start)
 
     cursor = start
-    points: list[CashFlowPoint] = []
+    monthly: list[CashFlowPoint] = []
     while cursor <= end:
         flow = await transaction_service.cash_flow(session, user_id, cursor)
-        points.append(
+        monthly.append(
             CashFlowPoint(
                 month=cursor,
                 income=flow.income,
@@ -75,6 +81,91 @@ async def cash_flow_series(
             )
         )
         cursor = _next_month(cursor)
+
+    points = _aggregate_yearly(monthly) if granularity == "year" else monthly
+    previous: CashFlowPoint | None = None
+    comparable: list[CashFlowPoint] = []
+    for point in points:
+        income_change = None
+        expense_change = None
+        rate_change = None
+        if previous is not None:
+            if previous.income != 0:
+                income_change = round(
+                    float((point.income - previous.income) / abs(previous.income) * Decimal("100")),
+                    2,
+                )
+            if previous.expenses != 0:
+                expense_change = round(
+                    float(
+                        (point.expenses - previous.expenses)
+                        / abs(previous.expenses)
+                        * Decimal("100")
+                    ),
+                    2,
+                )
+            rate_change = round(point.savings_rate - previous.savings_rate, 2)
+        comparable.append(
+            point.model_copy(
+                update={
+                    "income_change_percent": income_change,
+                    "expenses_change_percent": expense_change,
+                    "savings_rate_change": rate_change,
+                }
+            )
+        )
+        previous = point
+
+    total_income = quantize_inr(sum((point.income for point in comparable), Decimal("0")))
+    total_expenses = quantize_inr(sum((point.expenses for point in comparable), Decimal("0")))
+    total_net = quantize_inr(sum((point.net for point in comparable), Decimal("0")))
+    overall_savings = (
+        round(float(total_net / total_income * Decimal("100")), 2) if total_income else 0.0
+    )
+    return CashFlowSeries(
+        start_month=comparable[0].month if comparable else None,
+        end_month=comparable[-1].month if comparable else None,
+        points=comparable,
+        total_income=total_income,
+        total_expenses=total_expenses,
+        total_net=total_net,
+        savings_rate=overall_savings,
+    )
+
+
+def _aggregate_yearly(points: list[CashFlowPoint]) -> list[CashFlowPoint]:
+    """Sum monthly points by calendar year and recompute the savings rate."""
+    buckets: dict[int, dict[str, Decimal]] = {}
+    for point in points:
+        bucket = buckets.setdefault(
+            point.month.year,
+            {
+                "income": Decimal("0"),
+                "expenses": Decimal("0"),
+                "net": Decimal("0"),
+                "transfers": Decimal("0"),
+            },
+        )
+        bucket["income"] += point.income
+        bucket["expenses"] += point.expenses
+        bucket["net"] += point.net
+        bucket["transfers"] += point.transfers_excluded
+    aggregated: list[CashFlowPoint] = []
+    for year in sorted(buckets):
+        bucket = buckets[year]
+        income = bucket["income"]
+        savings_rate = float(bucket["net"] / income * Decimal("100")) if income else 0.0
+        aggregated.append(
+            CashFlowPoint(
+                month=date(year, 1, 1),
+                income=quantize_inr(bucket["income"]),
+                expenses=quantize_inr(bucket["expenses"]),
+                net=quantize_inr(bucket["net"]),
+                savings_rate=round(savings_rate, 2),
+                transfers_excluded=quantize_inr(bucket["transfers"]),
+            )
+        )
+    return aggregated
 
     return CashFlowSeries(
         start_month=points[0].month if points else None,
@@ -219,6 +310,27 @@ async def allocation(
             )
         )
 
+    recorded_asset_slices = [
+        AllocationSlice(
+            label=ASSET_CLASS_LABELS.get(asset_class, asset_class),
+            amount=amount,
+            percent=_percent(amount, assets_total),
+        )
+        for asset_class, amount in sorted(assets.items(), key=lambda item: item[1], reverse=True)
+        if amount > 0
+    ]
+    recorded_liability_slices = [
+        AllocationSlice(
+            label=LIABILITY_TYPE_LABELS.get(liability_type, liability_type),
+            amount=amount,
+            percent=_percent(amount, liabilities_total),
+        )
+        for liability_type, amount in sorted(
+            liabilities.items(), key=lambda item: item[1], reverse=True
+        )
+        if amount > 0
+    ]
+
     investment_note = (
         "Investment holdings are valued at the latest stored market price on or "
         "before the period end and converted to INR with stored FX rates. "
@@ -247,5 +359,12 @@ async def allocation(
         net_worth=quantize_inr(total_assets - total_liabilities),
         asset_allocation=asset_slices,
         liability_allocation=liability_slices,
+        recorded_asset_allocation=recorded_asset_slices,
+        recorded_liability_allocation=recorded_liability_slices,
+        debt_to_assets_percent=(
+            round(float(total_liabilities / total_assets * Decimal("100")), 2)
+            if total_assets
+            else None
+        ),
         investments_note=investment_note,
     )

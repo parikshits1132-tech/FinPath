@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -219,6 +220,38 @@ class MarketDataService:
             high_price=quote.high_price,
             low_price=quote.low_price,
             volume=quote.volume,
+        )
+
+    async def get_historical_prices(
+        self,
+        symbol: str,
+        asset_type: AssetTypeLiteral,
+        provider_name: str,
+        *,
+        quote_currency: str = "INR",
+        from_date: datetime | None = None,
+        to_date: datetime | None = None,
+        provider_asset_id: str | None = None,
+    ) -> list[MarketDataQuote]:
+        """Fetch dated observations from one provider without fabricating any."""
+        provider = self._get_provider(provider_name)
+        if provider is None or asset_type not in provider.supported_asset_types:
+            return []
+        if isinstance(provider, CoinGeckoProvider):
+            return await provider.get_historical_prices(
+                symbol,
+                asset_type,
+                quote_currency,
+                from_date=from_date,
+                to_date=to_date,
+                provider_asset_id=provider_asset_id,
+            )
+        return await provider.get_historical_prices(
+            symbol,
+            asset_type,
+            quote_currency,
+            from_date=from_date,
+            to_date=to_date,
         )
 
     async def store_historical_price(self, quote: MarketDataQuote) -> None:

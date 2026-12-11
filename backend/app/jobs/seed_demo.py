@@ -25,7 +25,12 @@ logger = logging.getLogger("finpath.jobs.seed_demo")
 
 
 async def run(
-    *, num_users: int, months: int, seed: int, include_investments: bool
+    *,
+    num_users: int,
+    months: int,
+    seed: int,
+    include_investments: bool,
+    refresh_prices: bool = True,
 ) -> dict[str, Any]:
     """Seed the demo dataset inside one transaction; return the summary."""
     settings = get_settings()
@@ -41,6 +46,7 @@ async def run(
                 months=months,
                 seed=seed,
                 include_investments=include_investments,
+                refresh_prices=refresh_prices,
             )
     finally:
         await engine.dispose()
@@ -55,7 +61,14 @@ def main() -> int:
     parser.add_argument(
         "--no-investments",
         action="store_true",
-        help="Skip synthetic holdings/prices",
+        help="Skip simulated holdings",
+    )
+    parser.add_argument(
+        "--prices",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Fetch live provider quotes/FX/history after seeding (default: yes; "
+        "use --no-prices for an offline seed)",
     )
     args = parser.parse_args()
 
@@ -66,6 +79,7 @@ def main() -> int:
             months=args.months,
             seed=args.seed,
             include_investments=not args.no_investments,
+            refresh_prices=args.prices,
         )
     )
     logins = summary.pop("logins", [])

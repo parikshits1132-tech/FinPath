@@ -6,6 +6,7 @@ export interface User {
   full_name: string;
   base_currency: string;
   is_active: boolean;
+  is_demo: boolean;
   created_at: string;
 }
 
@@ -348,6 +349,47 @@ export interface NetWorthSeries {
   trend: NetWorthTrend;
 }
 
+export interface AccountOverview {
+  bank_balances: Money;
+  cash_and_wallet: Money;
+  cash_and_bank_total: Money;
+  credit_card_outstanding: Money;
+  account_count: number;
+}
+
+export interface DashboardOverview {
+  month: string;
+  income: Money;
+  expenses: Money;
+  net_cash_flow: Money;
+  savings_rate: number;
+  total_assets: Money | null;
+  total_liabilities: Money | null;
+  net_worth: Money | null;
+  invested_value: Money | null;
+  unrealised_gain: Money | null;
+  accounts: AccountOverview;
+}
+
+export interface DashboardBudgets {
+  month: string;
+  total_limit: Money;
+  total_spent: Money;
+  total_remaining: Money;
+  utilisation_percent: number;
+  over_budget_count: number;
+  budgets: Budget[];
+}
+
+export interface DashboardGoals {
+  active_goals: number;
+  total_target: Money;
+  total_current: Money;
+  total_monthly_contribution: Money;
+  overall_progress_percent: number;
+  goals: Goal[];
+}
+
 export type GoalType =
   | "emergency_fund"
   | "savings"
@@ -402,12 +444,19 @@ export interface CashFlowPoint {
   net: Money;
   savings_rate: number;
   transfers_excluded: Money;
+  income_change_percent: number | null;
+  expenses_change_percent: number | null;
+  savings_rate_change: number | null;
 }
 
 export interface CashFlowSeries {
   start_month: string | null;
   end_month: string | null;
   points: CashFlowPoint[];
+  total_income: Money;
+  total_expenses: Money;
+  total_net: Money;
+  savings_rate: number;
 }
 
 export interface AllocationSlice {
@@ -428,11 +477,35 @@ export interface Allocation {
   net_worth: Money;
   asset_allocation: AllocationSlice[];
   liability_allocation: AllocationSlice[];
+  recorded_asset_allocation: AllocationSlice[];
+  recorded_liability_allocation: AllocationSlice[];
+  debt_to_assets_percent: number | null;
   investments_note: string;
+}
+
+export interface CurrencyExposureBucket {
+  currency: string;
+  original_value: Money | null;
+  exchange_rate: string | null;
+  rate_provider: string | null;
+  rate_timestamp: string | null;
+  reporting_value_inr: Money | null;
+  percent_of_financial_assets: number | null;
+  holdings_count: number;
+  unpriced_count: number;
+  fx_unavailable_count: number;
+}
+
+export interface CurrencyExposure {
+  reporting_currency: string;
+  as_of: string;
+  total_financial_assets_inr: Money | null;
+  exposures: CurrencyExposureBucket[];
 }
 
 export type InvestmentAssetType = "equity" | "etf" | "mutual_fund" | "crypto" | "forex";
 export type PriceStatus = "live" | "stale" | "unavailable" | "fx_unavailable";
+export type ProviderStatus = "active" | "unverified" | "unavailable";
 export type RefreshStatus = "running" | "success" | "partial" | "failed" | "skipped";
 
 export interface InvestmentInstrument {
@@ -444,6 +517,8 @@ export interface InvestmentInstrument {
   provider_asset_id: string | null;
   quote_currency: string;
   isin: string | null;
+  exchange: string | null;
+  provider_status: ProviderStatus;
   created_at: string;
   updated_at: string;
 }
@@ -458,11 +533,14 @@ export interface Holding {
   provider_asset_id: string | null;
   quote_currency: string;
   isin: string | null;
+  exchange: string | null;
+  provider_status: ProviderStatus;
   quantity: string;
   average_cost_per_unit: string;
   cost_currency: string;
   purchased_at: string | null;
   notes: string | null;
+  is_simulated: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -475,9 +553,16 @@ export interface HoldingValuation {
   asset_type: InvestmentAssetType;
   provider: string;
   provider_asset_id: string | null;
+  exchange: string | null;
+  provider_status: ProviderStatus;
+  quote_currency: string;
+  isin: string | null;
   quantity: string;
   average_cost_per_unit: string;
   cost_currency: string;
+  purchased_at: string | null;
+  notes: string | null;
+  is_simulated: boolean;
   market_price: string | null;
   price_currency: string | null;
   price_timestamp: string | null;
@@ -511,6 +596,7 @@ export interface PortfolioValuation {
   unrealised_gain_inr: Money | null;
   unrealised_gain_percent: number | null;
   coverage: Coverage;
+  simulated_holdings: number;
   is_estimate: boolean;
   warnings: string[];
   methodology: string;

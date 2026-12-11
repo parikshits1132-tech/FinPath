@@ -17,7 +17,7 @@ import bisect
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Literal, cast
+from typing import Any, Literal, cast
 from uuid import UUID
 
 from finpath_core.cashflow import first_of_month, month_bounds
@@ -106,9 +106,7 @@ async def _instrument_for(
 ) -> InvestmentInstrument | None:
     return (
         await session.execute(
-            select(InvestmentInstrument).where(
-                InvestmentInstrument.id == instrument_id
-            )
+            select(InvestmentInstrument).where(InvestmentInstrument.id == instrument_id)
         )
     ).scalar_one_or_none()
 
@@ -134,6 +132,8 @@ async def get_or_create_instrument(
         provider_asset_id=payload.provider_asset_id,
         quote_currency=payload.quote_currency,
         isin=payload.isin,
+        exchange=payload.exchange,
+        provider_status=payload.provider_status,
     )
     session.add(instrument)
     await session.flush()
@@ -149,9 +149,7 @@ async def list_instruments(session: AsyncSession) -> list[InvestmentInstrument]:
     return list((await session.execute(stmt)).scalars().all())
 
 
-def _to_holding_read(
-    holding: InvestmentHolding, instrument: InvestmentInstrument
-) -> HoldingRead:
+def _to_holding_read(holding: InvestmentHolding, instrument: InvestmentInstrument) -> HoldingRead:
     return HoldingRead(
         id=holding.id,
         instrument_id=instrument.id,
@@ -162,11 +160,14 @@ def _to_holding_read(
         provider_asset_id=instrument.provider_asset_id,
         quote_currency=instrument.quote_currency,
         isin=instrument.isin,
+        exchange=instrument.exchange,
+        provider_status=instrument.provider_status,  # type: ignore[arg-type]
         quantity=holding.quantity,
         average_cost_per_unit=holding.average_cost_per_unit,
         cost_currency=holding.cost_currency,
         purchased_at=holding.purchased_at,
         notes=holding.notes,
+        is_simulated=holding.is_simulated,
         created_at=holding.created_at,
         updated_at=holding.updated_at,
     )
@@ -322,11 +323,9 @@ async def _latest_prices(
         & (HistoricalMarketPrice.provider == instrument.provider)
         for instrument in instruments
     ]
-    history_filters = list(history_conditions)
+    history_filters: list[ColumnElement[bool]] = [or_(*history_conditions)]
     if as_of is not None:
-        history_filters.append(
-            HistoricalMarketPrice.observation_timestamp <= as_of
-        )
+        history_filters.append(HistoricalMarketPrice.observation_timestamp <= as_of)
     # Keep only the newest observation per instrument key.
     ranked = (
         select(
@@ -346,9 +345,7 @@ async def _latest_prices(
         .subquery()
     )
     history_stmt = select(HistoricalMarketPrice).where(
-        HistoricalMarketPrice.id.in_(
-            select(ranked.c.id).where(ranked.c.rn == 1)
-        )
+        HistoricalMarketPrice.id.in_(select(ranked.c.id).where(ranked.c.rn == 1))
     )
     for hist in (await session.execute(history_stmt)).scalars().all():
         key = (hist.asset_symbol, hist.asset_type, hist.provider)
@@ -377,36 +374,26 @@ def _price_status(price: _PricePoint, as_of: datetime) -> PriceStatus:
     return "live"
 
 
-async def _value_rows(
-    session: AsyncSession, user_id: UUID, *, as_of: datetime
-) -> list[_Valuation]:
+async def _value_rows(session: AsyncSession, user_id: UUID, *, as_of: datetime) -> list[_Valuation]:
     from app.services.market_data.services.currency_conversion_service import (
         CurrencyConversionService,
     )
 
     rows = await _holding_rows(session, user_id)
-    prices = await _latest_prices(
-        session, [instrument for _, instrument in rows], as_of=as_of
-    )
+    prices = await _latest_prices(session, [instrument for _, instrument in rows], as_of=as_of)
     fx = CurrencyConversionService(session)
     valuations: list[_Valuation] = []
 
     for holding, instrument in rows:
         price = prices.get((instrument.symbol, instrument.asset_type, instrument.provider))
-        cost_basis = (holding.quantity * holding.average_cost_per_unit).quantize(
-            _UNIT_QUANT
-        )
+        cost_basis = (holding.quantity * holding.average_cost_per_unit).quantize(_UNIT_QUANT)
         cost_basis_inr: Decimal | None
         if holding.cost_currency == "INR":
             cost_basis_inr = quantize_inr(cost_basis)
         else:
-            cost_basis_inr = await fx.convert(
-                cost_basis, holding.cost_currency, "INR", as_of=as_of
-            )
+            cost_basis_inr = await fx.convert(cost_basis, holding.cost_currency, "INR", as_of=as_of)
 
-        market_value = (
-            (holding.quantity * price.price).quantize(_UNIT_QUANT) if price else None
-        )
+        market_value = (holding.quantity * price.price).quantize(_UNIT_QUANT) if price else None
         market_value_inr: Decimal | None = None
         fx_rate: Decimal | None = None
         status: PriceStatus = "unavailable"
@@ -440,9 +427,7 @@ def _coverage(valuations: list[_Valuation]) -> CoverageRead:
     priced = sum(1 for row in valuations if row.price is not None)
     stale = sum(1 for row in valuations if row.price_status == "stale")
     unpriced = sum(1 for row in valuations if row.price is None)
-    fx_missing = sum(
-        1 for row in valuations if row.price is not None and row.fx_rate is None
-    )
+    fx_missing = sum(1 for row in valuations if row.price is not None and row.fx_rate is None)
     return CoverageRead(
         total_holdings=total,
         priced_holdings=priced,
@@ -459,9 +444,7 @@ def _holding_valuation(row: _Valuation) -> HoldingValuation:
     if row.market_value_inr is not None and row.cost_basis_inr is not None:
         gain = quantize_inr(row.market_value_inr - row.cost_basis_inr)
         if row.cost_basis_inr != 0:
-            gain_percent = round(
-                float((gain / row.cost_basis_inr) * Decimal("100")), 2
-            )
+            gain_percent = round(float((gain / row.cost_basis_inr) * Decimal("100")), 2)
         elif gain == 0:
             gain_percent = 0.0
 
@@ -473,9 +456,16 @@ def _holding_valuation(row: _Valuation) -> HoldingValuation:
         asset_type=row.instrument.asset_type,  # type: ignore[arg-type]
         provider=row.instrument.provider,
         provider_asset_id=row.instrument.provider_asset_id,
+        exchange=row.instrument.exchange,
+        provider_status=row.instrument.provider_status,  # type: ignore[arg-type]
+        quote_currency=row.instrument.quote_currency,
+        isin=row.instrument.isin,
         quantity=row.holding.quantity,
         average_cost_per_unit=row.holding.average_cost_per_unit,
         cost_currency=row.holding.cost_currency,
+        purchased_at=row.holding.purchased_at,
+        notes=row.holding.notes,
+        is_simulated=row.holding.is_simulated,
         market_price=row.price.price if row.price else None,
         price_currency=row.price.quote_currency if row.price else None,
         price_timestamp=row.price.market_timestamp if row.price else None,
@@ -484,9 +474,7 @@ def _holding_valuation(row: _Valuation) -> HoldingValuation:
         fx_rate=row.fx_rate,
         market_value=row.market_value,
         market_value_inr=row.market_value_inr,
-        cost_basis=(row.holding.quantity * row.holding.average_cost_per_unit).quantize(
-            _UNIT_QUANT
-        ),
+        cost_basis=(row.holding.quantity * row.holding.average_cost_per_unit).quantize(_UNIT_QUANT),
         cost_basis_inr=row.cost_basis_inr,
         unrealised_gain_inr=gain,
         unrealised_gain_percent=gain_percent,
@@ -531,8 +519,7 @@ async def value_portfolio(
         gain_total = quantize_inr(
             sum(
                 (
-                    cast(Decimal, row.market_value_inr)
-                    - cast(Decimal, row.cost_basis_inr)
+                    cast(Decimal, row.market_value_inr) - cast(Decimal, row.cost_basis_inr)
                     for row in gains
                 ),
                 Decimal("0"),
@@ -546,9 +533,7 @@ async def value_portfolio(
         )
         unrealised_gain = gain_total
         if cost_total != 0:
-            unrealised_gain_percent = round(
-                float((gain_total / cost_total) * Decimal("100")), 2
-            )
+            unrealised_gain_percent = round(float((gain_total / cost_total) * Decimal("100")), 2)
         elif gain_total == 0:
             unrealised_gain_percent = 0.0
 
@@ -578,6 +563,7 @@ async def value_portfolio(
         unrealised_gain_inr=unrealised_gain,
         unrealised_gain_percent=unrealised_gain_percent,
         coverage=coverage,
+        simulated_holdings=sum(1 for row in rows if row.holding.is_simulated),
         warnings=warnings,
     )
 
@@ -636,11 +622,84 @@ async def allocation(session: AsyncSession, user_id: UUID) -> InvestmentAllocati
             )
         ],
         coverage=valuation.coverage,
-        unpriced_symbols=[
-            row.symbol for row in valuation.holdings if row.market_price is None
-        ],
+        unpriced_symbols=[row.symbol for row in valuation.holdings if row.market_price is None],
         warnings=valuation.warnings,
     )
+
+
+async def currency_exposure(
+    session: AsyncSession, user_id: UUID, *, as_of: datetime | None = None
+) -> list[dict[str, Any]]:
+    """Group valued holdings by price currency with FX provenance.
+
+    Original-currency values are preserved alongside reporting-currency
+    (INR) equivalents. Unpriced or FX-missing holdings are counted, never
+    valued at zero. INR holdings carry an identity rate of 1.
+    """
+    from app.services.market_data.services.currency_conversion_service import (
+        CurrencyConversionService,
+    )
+
+    moment = as_of or datetime.now(UTC)
+    rows = await _value_rows(session, user_id, as_of=moment)
+    fx = CurrencyConversionService(session)
+
+    buckets: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        currency = (
+            row.price.quote_currency.upper()
+            if row.price is not None
+            else row.instrument.quote_currency.upper()
+        )
+        bucket = buckets.setdefault(
+            currency,
+            {
+                "currency": currency,
+                "original_value": None,
+                "exchange_rate": None,
+                "rate_provider": None,
+                "rate_timestamp": None,
+                "reporting_value_inr": None,
+                "holdings_count": 0,
+                "unpriced_count": 0,
+                "fx_unavailable_count": 0,
+            },
+        )
+        bucket["holdings_count"] += 1
+        if row.price is None:
+            bucket["unpriced_count"] += 1
+            continue
+        if row.market_value is not None:
+            bucket["original_value"] = (bucket["original_value"] or Decimal("0")) + row.market_value
+        if row.market_value_inr is None:
+            bucket["fx_unavailable_count"] += 1
+            continue
+        bucket["reporting_value_inr"] = (
+            bucket["reporting_value_inr"] or Decimal("0")
+        ) + row.market_value_inr
+        if bucket["exchange_rate"] is None:
+            if currency == "INR":
+                bucket["exchange_rate"] = Decimal("1")
+                bucket["rate_provider"] = "reporting_currency"
+                bucket["rate_timestamp"] = moment
+            else:
+                bucket["exchange_rate"] = row.fx_rate
+                record = await fx.get_rate_record(currency, "INR", as_of=moment)
+                if record is not None:
+                    bucket["rate_provider"] = record.provider
+                    bucket["rate_timestamp"] = record.rate_timestamp
+                else:
+                    bucket["rate_provider"] = "derived"
+                    bucket["rate_timestamp"] = None
+
+    out: list[dict[str, Any]] = []
+    for bucket in buckets.values():
+        if bucket["original_value"] is not None:
+            bucket["original_value"] = quantize_inr(bucket["original_value"])
+        if bucket["reporting_value_inr"] is not None:
+            bucket["reporting_value_inr"] = quantize_inr(bucket["reporting_value_inr"])
+        out.append(bucket)
+    return sorted(out, key=lambda b: b["reporting_value_inr"] or Decimal("-1"), reverse=True)
 
 
 def _month_ends(months: int, end: date | None = None) -> list[date]:
@@ -730,9 +789,7 @@ async def performance(
                     market_value_inr=quantize_inr(total),
                     covered_holdings=covered,
                     total_holdings=len(rows),
-                    coverage_percent=round((covered / len(rows)) * 100, 2)
-                    if rows
-                    else 0.0,
+                    coverage_percent=round((covered / len(rows)) * 100, 2) if rows else 0.0,
                 )
             )
 
@@ -743,9 +800,7 @@ async def performance(
     if start_value is not None and end_value is not None:
         change_amount = quantize_inr(end_value - start_value)
         if start_value != 0:
-            change_percent = round(
-                float((change_amount / start_value) * Decimal("100")), 2
-            )
+            change_percent = round(float((change_amount / start_value) * Decimal("100")), 2)
     if not points:
         warnings.append("No stored historical prices are available for this period.")
     if coverage.unpriced_holdings:
@@ -837,9 +892,7 @@ async def simulate_rebalance(
 
     warnings: list[str] = []
     if total is None:
-        warnings.append(
-            "No holding has a usable INR market value; the simulation cannot be sized."
-        )
+        warnings.append("No holding has a usable INR market value; the simulation cannot be sized.")
         total_value = Decimal("0")
     else:
         total_value = total
@@ -904,9 +957,7 @@ async def simulate_rebalance(
             if row.quantity > 0:
                 unit_price_inr = row.market_value_inr / row.quantity
                 if unit_price_inr > 0:
-                    estimated_quantity = (trade_amount / unit_price_inr).quantize(
-                        _UNIT_QUANT
-                    )
+                    estimated_quantity = (trade_amount / unit_price_inr).quantize(_UNIT_QUANT)
             trades.append(
                 SimulatedTrade(
                     symbol=row.symbol,
@@ -950,9 +1001,7 @@ async def count_holdings(session: AsyncSession, user_id: UUID) -> int:
     return int(
         (
             await session.execute(
-                select(func.count(InvestmentHolding.id)).where(
-                    InvestmentHolding.user_id == user_id
-                )
+                select(func.count(InvestmentHolding.id)).where(InvestmentHolding.user_id == user_id)
             )
         ).scalar_one()
     )

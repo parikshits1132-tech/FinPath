@@ -43,6 +43,21 @@ def test_amfi_parse_nav_text_skips_invalid_rows() -> None:
     assert records["120503"].nav_date.isoformat() == "2026-12-05"
 
 
+def test_amfi_parse_nav_text_current_layout() -> None:
+    """Current portal layout: NAV is the 'Net Asset Value' column (index 6)."""
+    text = (
+        "Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;"
+        "Plan;Option;Net Asset Value;Date\n"
+        "Open Ended Schemes(Equity)\n"
+        "135762;INF846K01WO1;-;Axis Large Cap Fund;Regular;Growth;212.3456;09-Dec-2026\n"
+        "999999;INF1;-;Broken Scheme;Regular;Growth;N.A.;09-Dec-2026\n"
+    )
+    records = parse_nav_text(text)
+    assert set(records) == {"135762"}
+    assert records["135762"].nav == Decimal("212.3456")
+    assert records["135762"].scheme_name == "Axis Large Cap Fund"
+
+
 @pytest.mark.asyncio
 async def test_amfi_latest_price_is_eod_labelled() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
@@ -89,7 +104,11 @@ async def test_twelvedata_quote_with_ohlcv() -> None:
 
 
 @pytest.mark.asyncio
-async def test_twelvedata_without_key_fails_fast() -> None:
+async def test_twelvedata_without_key_fails_fast(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Hermetic even when a real key exists in the developer's .env.
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "twelve_data_api_key", None)
     provider = TwelveDataProvider(api_key="")
     with pytest.raises(ProviderError, match="not configured"):
         await provider.get_latest_price("AAPL", "equity")  # type: ignore[arg-type]

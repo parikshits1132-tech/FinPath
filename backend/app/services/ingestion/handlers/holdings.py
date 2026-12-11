@@ -84,9 +84,27 @@ def _asset_type(record: HoldingRecord, kind: Literal["broker", "mutual_fund"]) -
     return "equity"
 
 
-def _provider_for(asset_type: str) -> str:
-    """Return the instrument provider allowed for this asset class."""
-    return "amfi" if asset_type == "mutual_fund" else "alpha_vantage"
+def _provider_for(asset_type: str, currency: str = "INR") -> str:
+    """Return a provider that can price this asset class/currency.
+
+    US-listed equities/ETFs use Finnhub (verified free-tier quotes); Indian
+    equities use Alpha Vantage's BSE symbols; mutual funds use AMFI scheme
+    codes. Imported rows start ``unverified`` until a quote is stored.
+    """
+    if asset_type == "mutual_fund":
+        return "amfi"
+    if currency.upper() == "USD":
+        return "finnhub"
+    return "alpha_vantage"
+
+
+def _exchange_for(provider: str) -> str | None:
+    return {
+        "alpha_vantage": "BSE",
+        "finnhub": "US",
+        "amfi": "AMFI",
+        "coingecko": "Crypto",
+    }.get(provider)
 
 
 def _symbol_from_name(name: str) -> str | None:
@@ -213,6 +231,8 @@ async def _create_instrument(
             provider_asset_id=record.scheme_code or None,
             quote_currency=record.currency or "INR",
             isin=record.isin or None,
+            exchange=_exchange_for(provider),
+            provider_status="unverified",
         ),
     )
 
@@ -303,7 +323,7 @@ class HoldingsHandler:
 
         for record in parsed.holdings:
             asset_type = _asset_type(record, kind)
-            provider = _provider_for(asset_type)
+            provider = _provider_for(asset_type, record.currency or "INR")
             instrument = await _find_instrument(session, record, asset_type, provider)
             holding = None
             if instrument is not None:
@@ -483,7 +503,7 @@ class HoldingsHandler:
 
         for record in parsed.holdings:
             asset_type = _asset_type(record, kind)
-            provider = _provider_for(asset_type)
+            provider = _provider_for(asset_type, record.currency or "INR")
             instrument = await _find_instrument(session, record, asset_type, provider)
             holding = None
             if instrument is not None:

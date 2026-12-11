@@ -50,7 +50,6 @@ def _configured_providers() -> list[dict[str, Any]]:
         {"name": "finnhub", "configured": bool(settings.finnhub_api_key)},
         {"name": "amfi", "configured": settings.amfi_nav_enabled},
         {"name": "rbi", "configured": True},
-        {"name": "finpath-synthetic", "configured": True, "synthetic": True},
     ]
 
 
@@ -209,7 +208,7 @@ async def market_fund_nav(
     session: Annotated[AsyncSession, Depends(get_rls_session)],
 ) -> dict[str, Any]:
     repo = HistoricalDataRepository(session)
-    for provider in ("amfi", "finpath-synthetic"):
+    for provider in ("amfi",):
         records = await repo.get_historical_prices(
             asset_symbol=scheme_code,
             asset_type="mutual_fund",
@@ -225,7 +224,7 @@ async def market_fund_nav(
                 "currency": r.quote_currency,
                 "nav_date": r.observation_timestamp.date().isoformat(),
                 "frequency": r.data_frequency,
-                "synthetic": provider == "finpath-synthetic",
+                "synthetic": False,
             }
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,

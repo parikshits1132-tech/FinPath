@@ -50,9 +50,9 @@ export default function ReportsPage() {
 
   const points = seriesQuery.data?.points ?? [];
   const allocation = allocationQuery.data;
-  const totalIncome = points.reduce((sum, point) => sum + Number(point.income), 0);
-  const totalExpenses = points.reduce((sum, point) => sum + Number(point.expenses), 0);
-  const savingsRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome) * 100 : null;
+  const totalIncome = Number(seriesQuery.data?.total_income ?? 0);
+  const totalExpenses = Number(seriesQuery.data?.total_expenses ?? 0);
+  const savingsRate = seriesQuery.data?.savings_rate ?? null;
   const bestMonth = [...points].sort((a, b) => Number(b.net) - Number(a.net))[0] ?? null;
 
   const loading = seriesQuery.isLoading || allocationQuery.isLoading;

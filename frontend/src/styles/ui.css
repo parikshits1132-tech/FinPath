@@ -1488,6 +1488,13 @@
     overflow-x: auto;
   }
 
+  .ui-table-identity {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: flex-start;
+  }
+
   .ui-table,
   .table {
     width: 100%;

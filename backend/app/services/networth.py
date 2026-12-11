@@ -4,6 +4,9 @@ Snapshots are computed from already-deduplicated components:
 
 * account balances derived from ``opening_balance`` plus ledger movements up to
   the month end, split into positive cash and owed debt;
+* priced investment holdings valued as of the month end (latest stored price
+  and FX rate on or before that moment; unpriced holdings are counted in the
+  breakdown, never silently zeroed);
 * the latest asset valuation per asset name as of the month end;
 * the latest liability outstanding per liability name as of the month end.
 
@@ -18,7 +21,7 @@ Credit cards exist only in ``financial_accounts`` while ``liabilities`` forbids
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -108,9 +111,7 @@ async def _asset_total_as_of(session: AsyncSession, user_id: UUID, as_of: date) 
     return quantize_inr(Decimal(total))
 
 
-async def _liability_total_as_of(
-    session: AsyncSession, user_id: UUID, as_of: date
-) -> Decimal:
+async def _liability_total_as_of(session: AsyncSession, user_id: UUID, as_of: date) -> Decimal:
     """Return the sum of the latest outstanding principal per liability name."""
     ranked = (
         select(
@@ -128,28 +129,52 @@ async def _liability_total_as_of(
     )
     total = (
         await session.execute(
-            select(
-                func.coalesce(func.sum(ranked.c.principal_outstanding), Decimal("0"))
-            ).where(ranked.c.rn == 1)
+            select(func.coalesce(func.sum(ranked.c.principal_outstanding), Decimal("0"))).where(
+                ranked.c.rn == 1
+            )
         )
     ).scalar_one()
     return quantize_inr(Decimal(total))
 
 
-async def _components_as_of(
-    session: AsyncSession, user_id: UUID, as_of: date
-) -> NetWorthResult:
-    """Compute the composed net worth components for one point in time."""
+async def _components_as_of(session: AsyncSession, user_id: UUID, as_of: date) -> NetWorthResult:
+    """Compute the composed net worth components for one point in time.
+
+    Total assets = derived account cash + non-market assets (``assets`` table)
+    + priced investment holdings at ``as_of`` (latest stored price and FX rate
+    on or before that moment). Unpriced/FX-missing holdings contribute nothing
+    and are counted in the breakdown — never valued at zero silently.
+    """
     balances = await _account_balances_as_of(session, user_id, as_of)
     cash, debt = split_account_balances(balances)
     assets_total = await _asset_total_as_of(session, user_id, as_of)
     liabilities_total = await _liability_total_as_of(session, user_id, as_of)
-    return compose_net_worth(
+
+    from app.services import investments as investment_service
+
+    moment = datetime.combine(as_of, time.max).replace(tzinfo=UTC)
+    valued_rows = await investment_service._value_rows(session, user_id, as_of=moment)
+    investments_total = quantize_inr(
+        sum(
+            (row.market_value_inr for row in valued_rows if row.market_value_inr is not None),
+            Decimal("0"),
+        )
+    )
+    priced_count = sum(1 for row in valued_rows if row.market_value_inr is not None)
+    unpriced_count = len(valued_rows) - priced_count
+
+    result = compose_net_worth(
         accounts_cash_total=cash,
         accounts_debt_total=debt,
-        assets_total=assets_total,
+        assets_total=assets_total + investments_total,
         liabilities_total=liabilities_total,
     )
+    # Breakdown dict is mutable even though the dataclass is frozen.
+    result.breakdown["non_market_assets_total"] = format(quantize_inr(assets_total), "f")
+    result.breakdown["investments_total"] = format(investments_total, "f")
+    result.breakdown["investments_priced_count"] = str(priced_count)
+    result.breakdown["investments_unpriced_count"] = str(unpriced_count)
+    return result
 
 
 async def _get_snapshot(
@@ -225,9 +250,7 @@ async def build_snapshots(
     """Build the forward snapshot and, optionally, estimated history."""
     current_month = first_of_month(as_of or date.today())
     written = [
-        await _write_snapshot(
-            session, user_id, current_month, is_estimated=False, overwrite=True
-        )
+        await _write_snapshot(session, user_id, current_month, is_estimated=False, overwrite=True)
     ]
 
     if backfill_estimated and months > 1:
@@ -237,9 +260,7 @@ async def build_snapshots(
             if await _get_snapshot(session, user_id, month) is not None:
                 continue
             written.append(
-                await _write_snapshot(
-                    session, user_id, month, is_estimated=True, overwrite=False
-                )
+                await _write_snapshot(session, user_id, month, is_estimated=True, overwrite=False)
             )
     return written
 

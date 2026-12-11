@@ -34,6 +34,7 @@ class DemoGenerateRequest(BaseModel):
     months: int = Field(default=12, ge=1, le=36)
     seed: int = 42
     include_investments: bool = True
+    refresh_prices: bool = True
 
 
 class DemoJobRead(BaseModel):
@@ -68,6 +69,7 @@ async def _run_generate(job_id: UUID, payload: DemoGenerateRequest) -> None:
                 months=payload.months,
                 seed=payload.seed,
                 include_investments=payload.include_investments,
+                refresh_prices=payload.refresh_prices,
             )
         job.status = "completed"
         job.summary = {k: v for k, v in summary.items() if k != "logins"}

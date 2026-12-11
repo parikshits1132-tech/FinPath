@@ -107,9 +107,7 @@ class MarketDataProvider(ABC):
         """Fetch historical price observations."""
 
     @abstractmethod
-    async def get_exchange_rate(
-        self, base_currency: str, quote_currency: str
-    ) -> ExchangeRateQuote:
+    async def get_exchange_rate(self, base_currency: str, quote_currency: str) -> ExchangeRateQuote:
         """Fetch a currency conversion rate."""
 
     @abstractmethod
@@ -117,11 +115,12 @@ class MarketDataProvider(ABC):
         """Return True if the provider is reachable and responding."""
 
     @abstractmethod
-    async def resolve_symbol(
-        self, symbol: str, asset_type: AssetType
-    ) -> str | None:
+    async def resolve_symbol(self, symbol: str, asset_type: AssetType) -> str | None:
         """Resolve a FinPath symbol to a provider-specific asset ID.
 
         Returns the provider's canonical identifier for the asset, or None
         if the symbol cannot be resolved.
         """
+
+    async def _close(self) -> None:  # noqa: B027 - intentional no-op default
+        """Release any underlying HTTP client resources (default: no-op)."""

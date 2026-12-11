@@ -25,7 +25,7 @@ import { Input, Select } from "../components/ui/input";
 import { Progress } from "../components/ui/feedback";
 import { EmptyState, ErrorState, LoadingState, MetricSkeleton } from "../components/ui/states";
 import { currentMonth, formatMoney, formatPercent, formatMonth } from "../lib/format";
-import type { Budget, Category } from "../types";
+import type { Budget, Category, DashboardBudgets } from "../types";
 
 const budgetSchema = z.object({
   category_id: z.string().min(1, "Choose a category"),
@@ -45,14 +45,15 @@ export default function BudgetsPage() {
 
   const budgetsQuery = useQuery({
     queryKey: ["budgets", month],
-    queryFn: () => api.get<Budget[]>(`/budgets?month=${month}-01`),
+    queryFn: () => api.get<DashboardBudgets>(`/dashboard/budgets?month=${month}-01`),
   });
   const categoriesQuery = useQuery({
     queryKey: ["categories"],
     queryFn: () => api.get<Category[]>("/categories"),
   });
 
-  const budgets = budgetsQuery.data ?? [];
+  const budgetData = budgetsQuery.data;
+  const budgets = budgetData?.budgets ?? [];
   const categories = (categoriesQuery.data ?? []).filter(
     (category) => category.kind === "expense",
   );
@@ -106,13 +107,13 @@ export default function BudgetsPage() {
     },
   });
 
-  const budgeted = budgets.reduce((sum, budget) => sum + Number(budget.limit_amount), 0);
-  const spent = budgets.reduce((sum, budget) => sum + Number(budget.spent_amount), 0);
-  const overCount = budgets.filter((budget) => budget.is_over_budget).length;
+  const budgeted = Number(budgetData?.total_limit ?? 0);
+  const spent = Number(budgetData?.total_spent ?? 0);
+  const overCount = budgetData?.over_budget_count ?? 0;
   const unbudgeted = categories.filter(
     (category) => !budgets.some((budget) => budget.category_id === category.id),
   );
-  const utilisation = budgeted > 0 ? (spent / budgeted) * 100 : 0;
+  const utilisation = budgetData?.utilisation_percent ?? 0;
 
   function openCreate() {
     setEditing(null);

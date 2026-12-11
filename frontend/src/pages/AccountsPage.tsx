@@ -24,7 +24,7 @@ import { FormField, TextField } from "../components/ui/form-field";
 import { Input, Select } from "../components/ui/input";
 import { EmptyState, ErrorState, MetricSkeleton } from "../components/ui/states";
 import { formatDate, formatMoney } from "../lib/format";
-import type { Account, AccountType } from "../types";
+import type { Account, AccountType, DashboardOverview } from "../types";
 
 const accountTypes: { value: AccountType; label: string }[] = [
   { value: "savings", label: "Savings" },
@@ -84,6 +84,10 @@ export default function AccountsPage() {
     queryKey: ["accounts", "all"],
     queryFn: () => api.get<Account[]>("/accounts"),
   });
+  const overviewQuery = useQuery({
+    queryKey: ["dashboard", "overview", "accounts"],
+    queryFn: () => api.get<DashboardOverview>("/dashboard/overview"),
+  });
 
   const {
     register,
@@ -106,7 +110,7 @@ export default function AccountsPage() {
       watchedOpeningDate !== editing.opening_balance_date);
 
   function invalidateAccounts() {
-    for (const key of [["accounts"], ["net-worth"], ["analytics"], ["insights"]]) {
+    for (const key of [["accounts"], ["net-worth"], ["analytics"], ["insights"], ["dashboard"]]) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
   }
@@ -213,8 +217,9 @@ export default function AccountsPage() {
   const active = accounts.filter((account) => account.is_active);
   const cashAccounts = active.filter((account) => account.account_type !== "credit_card");
   const cardAccounts = active.filter((account) => account.account_type === "credit_card");
-  const cashTotal = cashAccounts.reduce((sum, account) => sum + Number(account.derived_balance), 0);
-  const cardTotal = cardAccounts.reduce((sum, account) => sum + Number(account.derived_balance), 0);
+  const overview = overviewQuery.data?.accounts;
+  const cashTotal = Number(overview?.cash_and_bank_total ?? 0);
+  const cardTotal = Number(overview?.credit_card_outstanding ?? 0);
 
   return (
     <div className="ui-page">

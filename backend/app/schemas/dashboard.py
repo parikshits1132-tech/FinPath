@@ -7,7 +7,8 @@ math. Money fields follow the project-wide ``Money`` convention.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
 
 from pydantic import BaseModel
 
@@ -20,8 +21,9 @@ class AccountOverview(BaseModel):
     """Account totals split by type, with credit cards shown as outstanding."""
 
     bank_balances: Money
-    credit_card_outstanding: Money
     cash_and_wallet: Money
+    cash_and_bank_total: Money
+    credit_card_outstanding: Money
     account_count: int
 
 
@@ -60,4 +62,29 @@ class DashboardGoalsRead(BaseModel):
     total_target: Money
     total_current: Money
     total_monthly_contribution: Money
+    overall_progress_percent: float
     goals: list[GoalRead]
+
+
+class CurrencyExposureBucketRead(BaseModel):
+    """One currency's holdings: original value, FX rate, INR equivalent."""
+
+    currency: str
+    original_value: Money | None = None
+    exchange_rate: Decimal | None = None
+    rate_provider: str | None = None
+    rate_timestamp: datetime | None = None
+    reporting_value_inr: Money | None = None
+    percent_of_financial_assets: float | None = None
+    holdings_count: int
+    unpriced_count: int = 0
+    fx_unavailable_count: int = 0
+
+
+class CurrencyExposureRead(BaseModel):
+    """Currency exposure of priced holdings vs total financial assets."""
+
+    reporting_currency: str = "INR"
+    as_of: datetime
+    total_financial_assets_inr: Money | None = None
+    exposures: list[CurrencyExposureBucketRead]

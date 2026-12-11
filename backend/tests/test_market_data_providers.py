@@ -91,7 +91,13 @@ async def test_alpha_vantage_note_is_retryable() -> None:
     await provider._close()
 
 
-async def test_alpha_vantage_missing_key_does_not_hit_network() -> None:
+async def test_alpha_vantage_missing_key_does_not_hit_network(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Hermetic even when a real key exists in the developer's .env.
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "alpha_vantage_api_key", "")
     provider = AlphaVantageProvider(api_key="")
     with pytest.raises(ProviderError) as exc:
         await provider.get_latest_price("IBM", "equity", "USD")

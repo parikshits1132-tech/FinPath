@@ -16,7 +16,7 @@ import csv
 import json
 import random
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -97,24 +97,151 @@ _SALARY_RANGES: dict[str, tuple[int, int]] = {
     "young_professional": (30_000, 90_000),
 }
 
-# Deliberately fictional instruments: synthetic output must never be mistaken for
-# real securities or market data.
-SYNTHETIC_STOCKS: tuple[tuple[str, str, int], ...] = (
-    ("SYNTHITC", "Synthetic IT Services Ltd", 1_480),
-    ("SYNTHBANK", "Synthetic Bank Ltd", 640),
-    ("SYNTHENER", "Synthetic Energy Ltd", 310),
-    ("SYNTHFMCG", "Synthetic Consumer Ltd", 1_120),
+
+@dataclass(frozen=True)
+class DemoInstrument:
+    """A real security used by the demo portfolios.
+
+    Only the *identity* of the security is real. Demo quantities, purchase
+    dates and cost bases are synthetic (``SIMULATED_HOLDING_NOTE``) and market
+    prices always come from the named provider at read/refresh time — the
+    generator never emits a price series of its own.
+    """
+
+    symbol: str
+    name: str
+    asset_type: str
+    provider: str
+    provider_asset_id: str
+    exchange: str
+    currency: str
+    cost_anchor: Decimal
+
+
+SIMULATED_HOLDING_NOTE = (
+    "Simulated demo position: quantity, purchase date and cost basis are "
+    "synthetic. Market value uses stored provider prices when available and is "
+    "shown as unavailable otherwise — never fabricated."
 )
 
-SYNTHETIC_FUNDS: tuple[tuple[str, str, int], ...] = (
-    ("900001", "FinPath Synthetic Large Cap Fund - Growth", 46),
-    ("900002", "FinPath Synthetic Balanced Advantage Fund - Growth", 28),
-    ("900003", "FinPath Synthetic Short Duration Fund - Growth", 31),
+#: Real, provider-verified instruments. Coverage was checked against the live
+#: APIs before enabling each row:
+#: * Finnhub quotes — AAPL/MSFT/NVDA/VOO (US).
+#: * Alpha Vantage GLOBAL_QUOTE — RELIANCE.BSE (BSE; free-tier quota applies).
+#: * AMFI NAVAll — direct-plan growth scheme codes below.
+#: * CoinGecko — bitcoin (USD quote, converted with Frankfurter FX).
+DEPOSITORY_FREE_DEMO_INSTRUMENTS: tuple[DemoInstrument, ...] = (
+    DemoInstrument("AAPL", "Apple Inc.", "equity", "finnhub", "AAPL", "NASDAQ", "USD", Decimal("190.00")),
+    DemoInstrument(
+        "MSFT", "Microsoft Corporation", "equity", "finnhub", "MSFT", "NASDAQ", "USD", Decimal("380.00")
+    ),
+    DemoInstrument(
+        "NVDA", "NVIDIA Corporation", "equity", "finnhub", "NVDA", "NASDAQ", "USD", Decimal("95.00")
+    ),
+    DemoInstrument(
+        "VOO", "Vanguard S&P 500 ETF", "etf", "finnhub", "VOO", "NYSE Arca", "USD", Decimal("480.00")
+    ),
+    DemoInstrument(
+        "RELIANCE.BSE",
+        "Reliance Industries Limited",
+        "equity",
+        "alpha_vantage",
+        "RELIANCE.BSE",
+        "BSE",
+        "INR",
+        Decimal("1180.00"),
+    ),
+    DemoInstrument(
+        "122639",
+        "Parag Parikh Flexi Cap Fund - Direct Plan - Growth",
+        "mutual_fund",
+        "amfi",
+        "122639",
+        "AMFI",
+        "INR",
+        Decimal("65.00"),
+    ),
+    DemoInstrument(
+        "120505",
+        "Axis Midcap Fund - Direct Plan - Growth",
+        "mutual_fund",
+        "amfi",
+        "120505",
+        "AMFI",
+        "INR",
+        Decimal("110.00"),
+    ),
+    DemoInstrument(
+        "125497",
+        "SBI Small Cap Fund - Direct Plan - Growth",
+        "mutual_fund",
+        "amfi",
+        "125497",
+        "AMFI",
+        "INR",
+        Decimal("165.00"),
+    ),
+    DemoInstrument(
+        "118989",
+        "HDFC Mid Cap Fund - Direct Plan - Growth",
+        "mutual_fund",
+        "amfi",
+        "118989",
+        "AMFI",
+        "INR",
+        Decimal("190.00"),
+    ),
+    DemoInstrument(
+        "120716",
+        "UTI Nifty 50 Index Fund - Direct Plan - Growth",
+        "mutual_fund",
+        "amfi",
+        "120716",
+        "AMFI",
+        "INR",
+        Decimal("145.00"),
+    ),
+    DemoInstrument(
+        "BTC", "Bitcoin", "crypto", "coingecko", "bitcoin", "Crypto", "USD", Decimal("62000.00")
+    ),
+)
+
+DEMO_INSTRUMENTS_BY_SYMBOL: dict[str, DemoInstrument] = {
+    instrument.symbol: instrument for instrument in DEPOSITORY_FREE_DEMO_INSTRUMENTS
+}
+
+#: Persona-level instrument baskets, by real symbol. Quantities/costs are
+#: synthetically generated below so every demo user gets a coherent portfolio.
+_PERSONA_BASKETS: dict[str, tuple[str, ...]] = {
+    "salaried": ("AAPL", "VOO", "122639", "125497"),
+    "freelancer": ("MSFT", "NVDA", "120505", "118989"),
+    "family": ("VOO", "RELIANCE.BSE", "122639", "120716"),
+    "investor": ("AAPL", "NVDA", "VOO", "RELIANCE.BSE", "BTC", "125497", "118989"),
+    "young_professional": ("NVDA", "VOO", "120716"),
+}
+
+#: Retained for callers that imported the previous names; both now refer to
+#: real instruments, and no synthetic prices are generated.
+SYNTHETIC_STOCKS: tuple[tuple[str, str, int], ...] = tuple(
+    (inst.symbol, inst.name, int(inst.cost_anchor))
+    for inst in DEPOSITORY_FREE_DEMO_INSTRUMENTS
+    if inst.asset_type == "equity" and inst.currency == "INR"
+)
+SYNTHETIC_FUNDS: tuple[tuple[str, str, int], ...] = tuple(
+    (inst.symbol, inst.name, int(inst.cost_anchor))
+    for inst in DEPOSITORY_FREE_DEMO_INSTRUMENTS
+    if inst.asset_type == "mutual_fund"
+)
+SYNTHETIC_US_STOCKS: tuple[tuple[str, str, int], ...] = tuple(
+    (inst.symbol, inst.name, int(inst.cost_anchor))
+    for inst in DEPOSITORY_FREE_DEMO_INSTRUMENTS
+    if inst.asset_type in {"equity", "etf"} and inst.currency == "USD"
 )
 
 SYNTHETIC_MARKET_LICENSE = (
-    "Synthetic test data generated by FinPath; not real market data, not investment "
-    "advice, and not suitable for commercial redistribution."
+    "Demo identities are real securities, but holdings are simulated. No price "
+    "is generated by FinPath; values come from the named market-data provider "
+    "or are reported unavailable."
 )
 
 
@@ -283,105 +410,79 @@ def _generate_investments(
     *,
     seed: int,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Generate fictional holdings and monthly market-price observations."""
+    """Generate simulated holdings in real, provider-mapped instruments.
+
+    No market price is generated: the second return value is always empty so
+    the loader can never persist a fabricated price. Demo cost bases are
+    synthetic but are anchored to plausible per-unit levels.
+    """
     rng = random.Random(seed ^ 0x1A5E)
-    prices: list[dict[str, Any]] = []
-    latest_price: dict[str, Decimal] = {}
-
-    for symbol, name, base in SYNTHETIC_STOCKS:
-        price = Decimal(base)
-        for month in month_sequence:
-            drift = Decimal(str(round(rng.uniform(-0.06, 0.09), 4)))
-            price = quantize_inr(max(price * (Decimal("1") + drift), Decimal("1")))
-            price_date = date(month.year, month.month, 28)
-            latest_price[symbol] = price
-            prices.append(
-                {
-                    "symbol": symbol,
-                    "name": name,
-                    "asset_class": "equity",
-                    "price_date": price_date.isoformat(),
-                    "close": _amount_text(price),
-                    "currency": INR,
-                    "provider": "finpath-synthetic",
-                    "source_timestamp": price_date.isoformat(),
-                    "retrieved_at": f"{price_date.isoformat()}T00:00:00+00:00",
-                    "license_note": SYNTHETIC_MARKET_LICENSE,
-                    "is_synthetic": True,
-                }
-            )
-
-    for scheme_code, scheme_name, base in SYNTHETIC_FUNDS:
-        nav = Decimal(base)
-        for month in month_sequence:
-            drift = Decimal(str(round(rng.uniform(-0.02, 0.025), 4)))
-            nav = quantize_inr(max(nav * (Decimal("1") + drift), Decimal("1")))
-            nav_date = date(month.year, month.month, 28)
-            latest_price[scheme_code] = nav
-            prices.append(
-                {
-                    "symbol": scheme_code,
-                    "name": scheme_name,
-                    "asset_class": "mutual_fund",
-                    "price_date": nav_date.isoformat(),
-                    "close": _amount_text(nav),
-                    "currency": INR,
-                    "provider": "finpath-synthetic",
-                    "source_timestamp": nav_date.isoformat(),
-                    "retrieved_at": f"{nav_date.isoformat()}T00:00:00+00:00",
-                    "license_note": SYNTHETIC_MARKET_LICENSE,
-                    "is_synthetic": True,
-                }
-            )
-
     holdings: list[dict[str, Any]] = []
-    as_of = month_sequence[-1]
+    first_month = month_sequence[0]
+    last_month = month_sequence[-1]
+    anchor_day = date(last_month.year, last_month.month, 15)
+
+    def _units(instrument: DemoInstrument) -> Decimal:
+        if instrument.asset_type == "crypto":
+            return (Decimal(rng.randint(10, 150)) / Decimal("1000")).quantize(
+                Decimal("0.00000001")
+            )
+        if instrument.asset_type == "mutual_fund":
+            return (Decimal(rng.randint(50, 900)) / Decimal("10")).quantize(
+                Decimal("0.00000001")
+            )
+        if instrument.asset_type == "etf":
+            return Decimal(rng.randint(2, 20))
+        return Decimal(rng.randint(4, 90))
+
+    def _purchase_date(instrument: DemoInstrument) -> date:
+        # Buy dates stay inside the generated statement window and never in the
+        # future, so historical valuation has a coherent holding period.
+        span = max(1, (anchor_day - first_month).days)
+        return first_month + timedelta(days=rng.randint(0, span))
+
     for user in users:
         user_key = str(user["user_key"])
-        for symbol, _name, _base in rng.sample(SYNTHETIC_STOCKS, 2):
-            quantity = Decimal(rng.randint(1, 120))
-            average_cost = quantize_inr(
-                latest_price[symbol] * Decimal(str(rng.uniform(0.82, 1.05)))
-            )
+        persona = str(user.get("persona") or "salaried")
+        basket = _PERSONA_BASKETS.get(persona, _PERSONA_BASKETS["salaried"])
+        for symbol in basket:
+            instrument = DEMO_INSTRUMENTS_BY_SYMBOL[symbol]
+            quantity = _units(instrument)
+            variation = Decimal(str(round(rng.uniform(0.82, 1.12), 4)))
+            average_cost = quantize_inr(instrument.cost_anchor * variation)
+            purchased_at = _purchase_date(instrument)
             holdings.append(
                 {
                     "user_key": user_key,
-                    "symbol": symbol,
+                    "symbol": instrument.symbol,
                     "isin": None,
-                    "name": next(name for code, name, _ in SYNTHETIC_STOCKS if code == symbol),
+                    "name": instrument.name,
                     "quantity": format(quantity, "f"),
                     "average_cost": _amount_text(average_cost),
-                    "market_value": _amount_text(quantity * latest_price[symbol]),
-                    "as_of_date": date(as_of.year, as_of.month, 28).isoformat(),
-                    "currency": INR,
-                    "folio": None,
-                    "scheme_code": None,
-                    "asset_class": "equity",
-                }
-            )
-        for scheme_code, scheme_name, _base in rng.sample(SYNTHETIC_FUNDS, 2):
-            units = quantize_inr(Decimal(rng.randint(50, 5_000)) / Decimal("10"))
-            average_nav = quantize_inr(
-                latest_price[scheme_code] * Decimal(str(rng.uniform(0.85, 1.08)))
-            )
-            holdings.append(
-                {
-                    "user_key": user_key,
-                    "symbol": None,
-                    "isin": None,
-                    "name": scheme_name,
-                    "quantity": _amount_text(units),
-                    "average_cost": _amount_text(average_nav),
-                    "market_value": _amount_text(units * latest_price[scheme_code]),
-                    "as_of_date": date(as_of.year, as_of.month, 28).isoformat(),
-                    "currency": INR,
-                    "folio": f"FOLIO{rng.randint(100000, 999999)}",
-                    "scheme_code": scheme_code,
-                    "asset_class": "mutual_fund",
+                    "purchased_at": purchased_at.isoformat(),
+                    "currency": instrument.currency,
+                    "folio": (
+                        f"FOLIO{rng.randint(100000, 999999)}"
+                        if instrument.asset_type == "mutual_fund"
+                        else None
+                    ),
+                    "scheme_code": (
+                        instrument.provider_asset_id
+                        if instrument.asset_type == "mutual_fund"
+                        else None
+                    ),
+                    "asset_class": instrument.asset_type,
+                    "provider": instrument.provider,
+                    "provider_asset_id": instrument.provider_asset_id,
+                    "exchange": instrument.exchange,
+                    "provider_status": "active",
+                    "is_simulated": True,
+                    "notes": SIMULATED_HOLDING_NOTE,
                 }
             )
 
-    return holdings, prices
+    return holdings, []
+
 
 
 def generate_dataset(
@@ -544,7 +645,7 @@ def generate_dataset(
                         transaction_date=_safe_day(rng, month, 10, 20),
                         direction="credit",
                         amount=_money(rng, 2_000, 25_000),
-                        description="DIVIDEND CREDIT - SYNTHETIC EQUITY FUND",
+                        description="DIVIDEND CREDIT - DEMO EQUITY ETF",
                         reference=f"DIV{reference_seq + 41:09d}",
                     )
             _add_transaction(
@@ -724,7 +825,7 @@ def generate_dataset(
                     transaction_date=_safe_day(rng, month, 15, 25),
                     direction="credit",
                     amount=_money(rng, 5_000, 60_000),
-                    description="STOCK SALE PROCEEDS - SYNTHETIC BROKER",
+                    description="STOCK SALE PROCEEDS - DEMO BROKER",
                     reference=f"SALE{reference_seq + 54:09d}",
                 )
             elif persona == "young_professional":
@@ -975,6 +1076,10 @@ def main(argv: list[str] | None = None) -> int:
 
 
 __all__ = [
+    "DEPOSITORY_FREE_DEMO_INSTRUMENTS",
+    "DEMO_INSTRUMENTS_BY_SYMBOL",
+    "DemoInstrument",
+    "SIMULATED_HOLDING_NOTE",
     "SyntheticDataset",
     "generate_dataset",
     "main",

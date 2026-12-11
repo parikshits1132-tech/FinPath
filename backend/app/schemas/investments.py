@@ -17,12 +17,12 @@ from app.schemas.common import Money
 
 AssetType = Literal["equity", "etf", "mutual_fund", "crypto", "forex"]
 PriceStatus = Literal["live", "stale", "unavailable", "fx_unavailable"]
+ProviderStatus = Literal["active", "unverified", "unavailable"]
 RefreshScope = Literal["manual", "scheduled"]
 RefreshStatus = Literal["running", "success", "partial", "failed", "skipped"]
 
-#: Providers accepted for mutual-fund instruments. None of them supply fund
-#: NAVs yet, so these holdings are stored cost-basis only and reported as
-#: unpriced by valuation; ``amfi`` is the scheme-code authority the parser reads.
+#: Providers accepted for mutual-fund instruments. AMFI is the scheme-code
+#: authority and, when ``AMFI_NAV_ENABLED=true``, also supplies end-of-day NAVs.
 MUTUAL_FUND_PROVIDERS = frozenset({"amfi"})
 
 DecimalText = Annotated[
@@ -41,12 +41,16 @@ class InstrumentCreate(BaseModel):
     provider_asset_id: str | None = Field(default=None, max_length=128)
     quote_currency: str = Field(default="INR", min_length=3, max_length=3)
     isin: str | None = Field(default=None, max_length=12)
+    exchange: str | None = Field(default=None, max_length=32)
+    provider_status: ProviderStatus = "active"
 
     @model_validator(mode="after")
     def _validate_provider(self) -> InstrumentCreate:
         self.symbol = self.symbol.strip().upper()
         self.provider = self.provider.strip().lower()
         self.quote_currency = self.quote_currency.upper()
+        if self.exchange is not None:
+            self.exchange = self.exchange.strip().upper()
         if self.asset_type == "crypto":
             if self.provider_asset_id is None or not self.provider_asset_id.strip():
                 raise ValueError(
@@ -57,11 +61,13 @@ class InstrumentCreate(BaseModel):
                 raise ValueError("crypto holdings must use the coingecko provider")
         if self.asset_type in {"equity", "etf"} and self.provider not in {
             "alpha_vantage",
+            "finnhub",
+            "twelvedata",
             "coingecko",
         }:
             raise ValueError(
-                "equity/etf holdings must use alpha_vantage (or coingecko for "
-                "explicitly mapped instruments)"
+                "equity/etf holdings must use alpha_vantage, finnhub, twelvedata "
+                "(or coingecko for explicitly mapped instruments)"
             )
         if self.asset_type == "mutual_fund" and self.provider not in MUTUAL_FUND_PROVIDERS:
             raise ValueError(
@@ -88,6 +94,8 @@ class InstrumentRead(BaseModel):
     provider_asset_id: str | None
     quote_currency: str
     isin: str | None
+    exchange: str | None = None
+    provider_status: ProviderStatus = "active"
     created_at: datetime
     updated_at: datetime
 
@@ -142,11 +150,14 @@ class HoldingRead(BaseModel):
     provider_asset_id: str | None
     quote_currency: str
     isin: str | None
+    exchange: str | None = None
+    provider_status: ProviderStatus = "active"
     quantity: DecimalText
     average_cost_per_unit: DecimalText
     cost_currency: str
     purchased_at: date | None
     notes: str | None
+    is_simulated: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -161,9 +172,16 @@ class HoldingValuation(BaseModel):
     asset_type: AssetType
     provider: str
     provider_asset_id: str | None
+    exchange: str | None = None
+    provider_status: ProviderStatus = "active"
+    quote_currency: str
+    isin: str | None = None
     quantity: DecimalText
     average_cost_per_unit: DecimalText
     cost_currency: str
+    purchased_at: date | None = None
+    notes: str | None = None
+    is_simulated: bool = False
     market_price: DecimalText | None
     price_currency: str | None
     price_timestamp: datetime | None
@@ -206,6 +224,7 @@ class PortfolioValuation(BaseModel):
     unrealised_gain_inr: Money | None
     unrealised_gain_percent: float | None
     coverage: CoverageRead
+    simulated_holdings: int = 0
     is_estimate: bool = True
     warnings: list[str] = Field(default_factory=list)
     methodology: str = (

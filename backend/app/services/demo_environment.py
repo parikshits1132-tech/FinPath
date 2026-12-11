@@ -13,8 +13,9 @@ meaningful numbers for a real (demo) user:
   ``assets``/``liabilities`` tables hold current state, so the latest wins)
 - budgets for the final month derived from actual spend, and goals derived from
   average monthly income
-- optionally: synthetic instruments, holdings, latest prices and historical
-  prices under provider ``finpath-synthetic`` (never mixed with real feeds)
+- optionally: holdings in real provider-mapped instruments. Quantities, cost
+  bases and purchase dates are generated and flagged ``is_simulated``; prices
+  come from the configured providers at refresh time (never from the generator)
 
 Re-running with the same seed first deletes the generated demo users (cascade
 removes their data) and recreates them: the operation is idempotent and never
@@ -37,7 +38,7 @@ from finpath_core.categorisation import CategoryRule, classify
 from finpath_core.fingerprint import compute_fingerprint, fingerprint_occurrence_key
 from finpath_core.synthetic import SyntheticDataset, generate_dataset
 from finpath_core.types import quantize_inr
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_password
@@ -49,6 +50,7 @@ from app.db.models import (
     FinancialAccount,
     FinancialGoal,
     FinancialTransaction,
+    HistoricalMarketPrice,
     ImportBatch,
     InvestmentHolding,
     InvestmentInstrument,
@@ -57,9 +59,7 @@ from app.db.models import (
     TransactionCategory,
     User,
 )
-from app.services.market_data.repositories.historical_data_repository import (
-    HistoricalDataRepository,
-)
+from app.services.demo_market_data import refresh_demo_market_data
 from app.services.networth import build_snapshots
 
 logger = logging.getLogger("finpath.demoEnvironment")
@@ -411,12 +411,15 @@ async def _load_user_finances(
 async def _load_investments(
     session: AsyncSession, dataset: SyntheticDataset, user_ids: dict[str, UUID]
 ) -> dict[str, int]:
-    """Load synthetic instruments, holdings and prices (provider-labelled)."""
+    """Load real instruments and simulated holdings (no generated prices)."""
     counts: Counter[str] = Counter()
-    instruments: dict[tuple[str, str], InvestmentInstrument] = {}
+    instruments: dict[tuple[str, str, str], InvestmentInstrument] = {}
 
-    async def instrument_for(symbol: str, asset_type: str, name: str) -> InvestmentInstrument:
-        key = (symbol, asset_type)
+    async def instrument_for(holding: dict[str, Any]) -> InvestmentInstrument:
+        symbol = str(holding.get("symbol") or holding.get("scheme_code"))
+        asset_type = str(holding["asset_class"])
+        provider = str(holding.get("provider") or "")
+        key = (symbol, asset_type, provider)
         if key in instruments:
             return instruments[key]
         existing = (
@@ -424,22 +427,35 @@ async def _load_investments(
                 select(InvestmentInstrument).where(
                     InvestmentInstrument.symbol == symbol,
                     InvestmentInstrument.asset_type == asset_type,
-                    InvestmentInstrument.provider == SYNTHETIC_PROVIDER,
+                    InvestmentInstrument.provider == provider,
                 )
             )
         ).scalar_one_or_none()
         if existing is None:
             existing = InvestmentInstrument(
                 symbol=symbol,
-                name=name,
+                name=str(holding["name"]),
                 asset_type=asset_type,
-                provider=SYNTHETIC_PROVIDER,
-                provider_asset_id=symbol,
-                quote_currency="INR",
+                provider=provider,
+                provider_asset_id=str(holding.get("provider_asset_id") or symbol),
+                quote_currency=str(holding.get("currency") or "INR").upper(),
+                exchange=str(holding.get("exchange") or "") or None,
+                provider_status=str(holding.get("provider_status") or "unverified"),
             )
             session.add(existing)
             await session.flush()
             counts["instruments"] += 1
+        else:
+            # Keep reference metadata fresh on re-seed without touching prices.
+            existing.name = str(holding["name"])
+            existing.quote_currency = str(holding.get("currency") or "INR").upper()
+            existing.exchange = str(holding.get("exchange") or "") or existing.exchange
+            existing.provider_status = str(
+                holding.get("provider_status") or existing.provider_status
+            )
+            existing.provider_asset_id = str(
+                holding.get("provider_asset_id") or existing.provider_asset_id or symbol
+            )
         instruments[key] = existing
         return existing
 
@@ -447,75 +463,50 @@ async def _load_investments(
         user_id = user_ids.get(str(holding["user_key"]))
         if user_id is None:
             continue
-        asset_type = str(holding["asset_class"])
-        symbol = str(holding.get("symbol") or holding.get("scheme_code"))
-        instrument = await instrument_for(symbol, asset_type, str(holding["name"]))
+        instrument = await instrument_for(holding)
         session.add(
             InvestmentHolding(
                 user_id=user_id,
                 instrument_id=instrument.id,
                 quantity=_dec(holding["quantity"]),
                 average_cost_per_unit=_dec(holding["average_cost"]),
-                cost_currency="INR",
+                cost_currency=str(holding.get("currency") or "INR").upper(),
+                purchased_at=(
+                    date.fromisoformat(str(holding["purchased_at"]))
+                    if holding.get("purchased_at")
+                    else None
+                ),
+                notes=str(holding.get("notes") or "") or None,
+                is_simulated=bool(holding.get("is_simulated", True)),
             )
         )
         counts["holdings"] += 1
 
-    # Historical series (idempotent) + latest snapshot per symbol.
-    repo = HistoricalDataRepository(session)
-    latest: dict[tuple[str, str], dict[str, Any]] = {}
-    for price in dataset.market_prices:
-        symbol = str(price["symbol"])
-        asset_type = str(price["asset_class"])
-        obs = datetime.fromisoformat(str(price["price_date"])).replace(tzinfo=UTC)
-        inserted = await repo.insert_price(
-            asset_symbol=symbol,
-            asset_type=asset_type,  # type: ignore[arg-type]
-            provider=SYNTHETIC_PROVIDER,
-            price=_dec(price["close"]),
-            quote_currency="INR",
-            observation_timestamp=obs,
-            data_frequency="monthly",
-        )
-        if inserted is not None:
-            counts["historical_prices"] += 1
-        key = (symbol, asset_type)
-        if key not in latest or str(price["price_date"]) > str(latest[key]["price_date"]):
-            latest[key] = price
-
-    for (symbol, asset_type), price in latest.items():
-        obs = datetime.fromisoformat(str(price["price_date"])).replace(tzinfo=UTC)
-        existing = (
-            await session.execute(
-                select(MarketPrice).where(
-                    MarketPrice.asset_symbol == symbol,
-                    MarketPrice.asset_type == asset_type,
-                    MarketPrice.provider == SYNTHETIC_PROVIDER,
-                )
-            )
-        ).scalar_one_or_none()
-        if existing is None:
-            session.add(
-                MarketPrice(
-                    asset_symbol=symbol,
-                    asset_type=asset_type,
-                    provider=SYNTHETIC_PROVIDER,
-                    provider_asset_id=symbol,
-                    price=_dec(price["close"]),
-                    quote_currency="INR",
-                    market_timestamp=obs,
-                    retrieved_at=obs,
-                    data_status="stale",  # synthetic month-end series, never "live"
-                )
-            )
-            counts["market_prices"] += 1
-        else:
-            existing.price = _dec(price["close"])
-            existing.market_timestamp = obs
-            existing.retrieved_at = obs
-
     await session.flush()
     return dict(counts)
+
+
+async def _clear_synthetic_market_data(session: AsyncSession) -> None:
+    """Remove legacy ``finpath-synthetic`` rows created by older seeds.
+
+    Instruments are reference data and may still be referenced by real users;
+    only unreferenced synthetic instruments are deleted. Real provider data is
+    never touched.
+    """
+    await session.execute(delete(MarketPrice).where(MarketPrice.provider == SYNTHETIC_PROVIDER))
+    await session.execute(
+        delete(HistoricalMarketPrice).where(
+            HistoricalMarketPrice.provider == SYNTHETIC_PROVIDER
+        )
+    )
+    referenced = select(InvestmentHolding.instrument_id)
+    await session.execute(
+        delete(InvestmentInstrument).where(
+            InvestmentInstrument.provider == SYNTHETIC_PROVIDER,
+            InvestmentInstrument.id.not_in(referenced),
+        )
+    )
+    await session.flush()
 
 
 async def seed_demo_dataset(
@@ -525,12 +516,15 @@ async def seed_demo_dataset(
     months: int = 12,
     seed: int = 42,
     include_investments: bool = True,
+    refresh_prices: bool = False,
 ) -> dict[str, Any]:
     """(Re)seed ``num_users`` demo users from one deterministic dataset.
 
     Existing demo users with the same emails are deleted first (cascade), so
-    re-running is a reset, not a duplicate. Returns row counts plus the list
-    of login emails/passwords for the operator terminal (never persisted).
+    re-running is a reset, not a duplicate. ``refresh_prices`` opts into real
+    provider calls (latest quotes, FX and supported history); it defaults to
+    false so tests and CI never make network calls. Returns row counts plus the
+    list of login emails/passwords for the operator terminal (never persisted).
     """
     dataset = generate_dataset(
         num_users=num_users,
@@ -551,6 +545,8 @@ async def seed_demo_dataset(
         await session.delete(old)
     if stale:
         await session.flush()
+
+    await _clear_synthetic_market_data(session)
 
     totals: Counter[str] = Counter()
     user_ids: dict[str, UUID] = {}
@@ -583,11 +579,21 @@ async def seed_demo_dataset(
     if include_investments and dataset.holdings:
         totals.update(await _load_investments(session, dataset, user_ids))
 
+    market_data: dict[str, Any] | None = None
+    if include_investments and refresh_prices:
+        market_data = await refresh_demo_market_data(session)
+
     for user_id in user_ids.values():
         await build_snapshots(session, user_id, backfill_estimated=True, months=months)
 
     await session.flush()
-    summary: dict[str, Any] = {"users": len(user_ids), **dict(totals), "logins": logins}
+    summary: dict[str, Any] = {
+        "users": len(user_ids),
+        **dict(totals),
+        "logins": logins,
+    }
+    if market_data is not None:
+        summary["market_data"] = market_data
     logger.info("Seeded demo dataset: %s", {k: v for k, v in summary.items() if k != "logins"})
     return summary
 

@@ -990,6 +990,10 @@ class InvestmentInstrument(Base):
         String(3), nullable=False, server_default="INR"
     )
     isin: Mapped[str | None] = mapped_column(Text, nullable=True)
+    exchange: Mapped[str | None] = mapped_column(Text, nullable=True)
+    provider_status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'active'")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -1005,6 +1009,10 @@ class InvestmentInstrument(Base):
         CheckConstraint(
             "asset_type <> 'crypto' OR provider_asset_id IS NOT NULL",
             name="ck_investment_instruments_crypto_provider_id",
+        ),
+        CheckConstraint(
+            "provider_status IN ('active','unverified','unavailable')",
+            name="ck_investment_instruments_provider_status",
         ),
         UniqueConstraint(
             "symbol", "asset_type", "provider",
@@ -1048,6 +1056,9 @@ class InvestmentHolding(Base):
     cost_currency: Mapped[str] = mapped_column(String(3), nullable=False)
     purchased_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_simulated: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

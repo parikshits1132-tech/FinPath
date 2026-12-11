@@ -107,8 +107,21 @@ configuration with mocked-transport tests (no paid calls in CI); OHLCV columns
 namespace added (overview/instruments/quotes/historical/indices/commodities/
 crypto/mutual-funds/forex/providers/health — indices/commodities honestly
 empty without a licensed feed); admin demo-data background-job endpoints
-added. Set `TWELVE_DATA_API_KEY` / `FINNHUB_API_KEY` / `AMFI_NAV_ENABLED=true`
-in `.env` to activate (see `.env.example`).
+added. Set keys in `.env` (never `.env.example` — it is the committed
+template and now scrubbed): `TWELVE_DATA_API_KEY` / `FINNHUB_API_KEY` /
+`AMFI_NAV_ENABLED=true`, forwarded by compose.
+
+Live-key verification (2026-12-10, via `app.jobs.market_provider_check`):
+Alpha Vantage ✓, Finnhub ✓ (both AAPL $352.27, cross-checked), CoinGecko ✓
+(BTC/INR), Frankfurter ✓ (USD/INR 92.5 — provider fixed to
+`api.frankfurter.dev/v1` after their host move), AMFI ✓ (portal host +
+header-driven NAV columns; scheme 119528 NAV ₹616.83 EOD-labelled).
+Twelve Data ✗ with the supplied key: their quota backend returns HTTP 500
+"Quota API is not available"/timeouts, while the public demo key answers in
+~0.5s from the same network — adapter verified, key needs regeneration/
+plan check at twelvedata.com. EOD quotes (Alpha/Finnhub/AMFI) are labelled
+stale by the price validator and not persisted as "live" latest prices;
+the live CoinGecko BTC quote persisted successfully.
 
 Phase 3/4 update: the generator now cycles five personas (salaried, freelancer
 with irregular per-invoice income, family with education/insurance/EMI debits,

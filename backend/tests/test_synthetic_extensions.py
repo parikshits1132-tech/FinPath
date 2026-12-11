@@ -73,8 +73,8 @@ def test_defect_injection_is_deterministic_and_parseable(tmp_path: Path) -> None
     assert manifest["injected"]["duplicates"] == injected["duplicates"]
 
 
-def test_investment_fixtures_are_fictional_and_provenanced(tmp_path: Path) -> None:
-    """Holdings and prices are generated with explicit synthetic provenance."""
+def test_investment_fixtures_use_real_identities_without_prices(tmp_path: Path) -> None:
+    """Holdings use real securities; quantities are simulated and no price is generated."""
     dataset = generate_dataset(
         num_users=4,
         months=4,
@@ -82,18 +82,41 @@ def test_investment_fixtures_are_fictional_and_provenanced(tmp_path: Path) -> No
         end_month=date(2026, 3, 1),
         include_investments=True,
     )
-    assert len(dataset.holdings) == 4 * 4
-    assert len(dataset.market_prices) == (4 + 3) * 4
-    assert all(price["provider"] == "finpath-synthetic" for price in dataset.market_prices)
-    assert all(price["is_synthetic"] is True for price in dataset.market_prices)
-    assert all("not real market data" in price["license_note"] for price in dataset.market_prices)
+    # Persona baskets: 4 + 4 + 4 + 7 holdings (investor holds the USD sleeve).
+    assert len(dataset.holdings) == 19
+    usd_holdings = [h for h in dataset.holdings if h["currency"] == "USD"]
+    assert {h["symbol"] for h in usd_holdings} == {"AAPL", "MSFT", "NVDA", "VOO", "BTC"}
+    assert {h["user_key"] for h in usd_holdings} == {
+        "user-000",
+        "user-001",
+        "user-002",
+        "user-003",
+    }
+    # Prices always come from the named provider at refresh time, never the generator.
+    assert dataset.market_prices == []
+    assert all(h["is_simulated"] is True for h in dataset.holdings)
+    assert all("Simulated demo position" in h["notes"] for h in dataset.holdings)
+    assert {h["provider"] for h in dataset.holdings} == {
+        "alpha_vantage",
+        "amfi",
+        "coingecko",
+        "finnhub",
+    }
+    assert all(h["exchange"] for h in dataset.holdings)
 
     paths = write_dataset(dataset, tmp_path)
     assert Path(paths["holdings_parquet"]).exists()
-    assert Path(paths["market_prices_parquet"]).exists()
+    assert "market_prices_parquet" not in paths
     table = pq.read_table(paths["holdings_parquet"])
     assert table.num_rows == len(dataset.holdings)
-    assert set(table.column_names) >= {"user_key", "quantity", "scheme_code"}
+    assert set(table.column_names) >= {
+        "user_key",
+        "quantity",
+        "scheme_code",
+        "provider",
+        "exchange",
+        "is_simulated",
+    }
 
 
 def test_invalid_injection_rates_are_rejected() -> None:

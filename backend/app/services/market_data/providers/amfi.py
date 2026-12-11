@@ -31,7 +31,7 @@ from app.services.market_data.retry import with_retry
 
 logger = logging.getLogger("finpath.market_data.amfi")
 
-NAV_URL = "https://www.amfiindia.com/spages/NAVAll.txt"
+NAV_URL = "https://portal.amfiindia.com/spages/NAVAll.txt"
 
 
 @dataclass(frozen=True)
@@ -56,16 +56,37 @@ def _parse_nav_date(value: str) -> date | None:
 def parse_nav_text(text: str) -> dict[str, NavRecord]:
     """Parse NAVAll.txt content into ``scheme_code -> NavRecord``.
 
-    Row shape: ``Scheme Code;ISIN (div);ISIN (growth);Scheme Name;NAV;
-    Repurchase Price;Sale Price;Date``. Rows that don't parse (headers,
-    blank lines, ``N.A.`` NAVs) are skipped — never guessed.
+    Row shape is read from the header row when present (AMFI changed the
+    layout: ``Scheme Code;...;Scheme Name;Plan;Option;Net Asset Value;Date``);
+    the legacy layout (NAV at index 4) is the fallback. Rows that don't parse
+    (section headers, blank lines, ``N.A.`` NAVs) are skipped — never guessed.
     """
     records: dict[str, NavRecord] = {}
+    code_i, name_i, nav_i, date_i = 0, 3, 4, 7
     for line in text.splitlines():
         parts = [p.strip() for p in line.split(";")]
-        if len(parts) < 8:
+        lowered = [p.casefold() for p in parts]
+        if "scheme code" in lowered and ("nav" in lowered or "net asset value" in lowered):
+            try:
+                code_i = lowered.index("scheme code")
+                name_i = lowered.index("scheme name")
+                nav_i = (
+                    lowered.index("net asset value")
+                    if "net asset value" in lowered
+                    else lowered.index("nav")
+                )
+                date_i = lowered.index("date")
+            except ValueError:
+                pass
             continue
-        code, name, nav_raw, date_raw = parts[0], parts[3], parts[4], parts[7]
+        if len(parts) <= max(code_i, name_i, nav_i, date_i):
+            continue
+        code, name, nav_raw, date_raw = (
+            parts[code_i],
+            parts[name_i],
+            parts[nav_i],
+            parts[date_i],
+        )
         if not code.isdigit() or not name:
             continue
         try:
@@ -93,7 +114,7 @@ class AmfiProvider(MarketDataProvider):
 
     async def _get_client(self) -> httpx.AsyncClient:
         if self._client is None:
-            self._client = httpx.AsyncClient(timeout=self._timeout)
+            self._client = httpx.AsyncClient(timeout=self._timeout, follow_redirects=True)
         return self._client
 
     async def _close(self) -> None:

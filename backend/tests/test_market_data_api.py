@@ -36,6 +36,14 @@ async def test_get_price_returns_404_when_no_provider_configured(
 async def test_provider_status_no_network(
     client: AsyncClient, monkeypatch
 ) -> None:
+    # Hermetic: ignore any real keys a developer may have in .env.
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "twelve_data_api_key", None)
+    monkeypatch.setattr(settings, "finnhub_api_key", None)
+    monkeypatch.setattr(settings, "amfi_nav_enabled", False)
+
     async def fake_availability(self, provider_name: str) -> bool:
         return provider_name == "frankfurter"
 

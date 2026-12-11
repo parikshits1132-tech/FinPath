@@ -34,13 +34,13 @@ class ExchangeRateProvider(MarketDataProvider):
     def __init__(self, api_key: str | None = None) -> None:
         settings = get_settings()
         self._api_key = api_key or settings.exchange_rate_api_key
-        self._base_url = "https://api.frankfurter.app"
+        self._base_url = "https://api.frankfurter.dev/v1"
         self._timeout = settings.market_data_request_timeout_seconds
         self._client: httpx.AsyncClient | None = None
 
     async def _get_client(self) -> httpx.AsyncClient:
         if self._client is None:
-            self._client = httpx.AsyncClient(timeout=self._timeout)
+            self._client = httpx.AsyncClient(timeout=self._timeout, follow_redirects=True)
         return self._client
 
     async def _close(self) -> None:

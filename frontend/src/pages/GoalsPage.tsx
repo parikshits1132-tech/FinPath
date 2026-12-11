@@ -25,7 +25,7 @@ import { Input, Select } from "../components/ui/input";
 import { Progress } from "../components/ui/feedback";
 import { EmptyState, ErrorState, MetricSkeleton } from "../components/ui/states";
 import { formatDate, formatMoney, formatPercent } from "../lib/format";
-import type { Goal, GoalType } from "../types";
+import type { DashboardGoals, Goal, GoalType } from "../types";
 
 const GOAL_TYPES: { value: GoalType; label: string }[] = [
   { value: "emergency_fund", label: "Emergency fund" },
@@ -93,7 +93,7 @@ export default function GoalsPage() {
 
   const goalsQuery = useQuery({
     queryKey: ["goals"],
-    queryFn: () => api.get<Goal[]>("/goals"),
+    queryFn: () => api.get<DashboardGoals>("/dashboard/goals"),
   });
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<GoalForm>({
@@ -133,11 +133,12 @@ export default function GoalsPage() {
     },
   });
 
-  const goals = goalsQuery.data ?? [];
-  const target = goals.reduce((sum, goal) => sum + Number(goal.target_amount), 0);
-  const saved = goals.reduce((sum, goal) => sum + Number(goal.current_amount), 0);
+  const goalData = goalsQuery.data;
+  const goals = goalData?.goals ?? [];
+  const target = Number(goalData?.total_target ?? 0);
+  const saved = Number(goalData?.total_current ?? 0);
   const completed = goals.filter((goal) => goal.is_complete).length;
-  const overall = target > 0 ? Math.min(100, (saved / target) * 100) : 0;
+  const overall = goalData?.overall_progress_percent ?? 0;
 
   function openCreate() {
     setEditingId(null);
