@@ -465,6 +465,40 @@ select {
   gap: 12px;
 }
 
+.account-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.account-name {
+  min-width: 0;
+}
+
+.account-name h3,
+.account-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-type-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.account-top-actions {
+  flex: 0 0 auto;
+}
+
 .account-top small {
   color: var(--muted);
 }
@@ -931,6 +965,15 @@ select {
 
   .account-grid {
     grid-template-columns: 1fr;
+  }
+
+  .account-top {
+    align-items: center;
+  }
+
+  .account-name h3,
+  .account-name small {
+    max-width: 190px;
   }
 
   .pagination {

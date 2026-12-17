@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowLeftRight, Download, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Download, Plus, RotateCcw, Trash2, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { useSearchParams } from "react-router-dom";
@@ -9,11 +9,13 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { api } from "../api";
+import { TransactionActivityHeatmap } from "../components/charts/transaction-activity-heatmap";
 import { DataTable } from "../components/tables/data-table";
 import { ConfirmationDialog } from "../components/shared/confirmation-dialog";
 import { PageHeader } from "../components/shared/page-header";
+import { MetricCard } from "../components/shared/metric-card";
 import { Button } from "../components/ui/button";
-import { Card, CardContent } from "../components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -25,6 +27,7 @@ import {
 import { FormField, TextField } from "../components/ui/form-field";
 import { Input, Select } from "../components/ui/input";
 import { ErrorState, LoadingState } from "../components/ui/states";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { currentMonth, formatDate, formatMoney, monthEnd, monthStart } from "../lib/format";
 import type { Account, Category, Transaction, TransactionList } from "../types";
 
@@ -85,6 +88,7 @@ export default function TransactionsPage() {
   const [filters, setFilters] = useState<Filters>({ ...emptyFilters, search: initialSearch });
   const [applied, setApplied] = useState<Filters>({ ...emptyFilters, search: initialSearch });
   const [page, setPage] = useState(0);
+  const [activeTab, setActiveTab] = useState<"all" | "income" | "spending" | "transfers">("all");
 
   useEffect(() => {
     const querySearch = searchParams.get("search") ?? "";
@@ -124,6 +128,36 @@ export default function TransactionsPage() {
       return api.get<TransactionList>(`/transactions?${params.toString()}`);
     },
     placeholderData: keepPreviousData,
+  });
+  const activityQuery = useQuery({
+    queryKey: ["transactions", "activity-heatmap", applied],
+    queryFn: async () => {
+      const allTransactions: Transaction[] = [];
+      let offset = 0;
+      let total = Number.POSITIVE_INFINITY;
+
+      while (offset < total) {
+        const params = new URLSearchParams({
+          date_from: monthStart(applied.month),
+          date_to: monthEnd(applied.month),
+          limit: "200",
+          offset: String(offset),
+        });
+        if (applied.accountId) params.set("account_id", applied.accountId);
+        if (applied.categoryId) params.set("category_id", applied.categoryId);
+        if (applied.direction) params.set("direction", applied.direction);
+        if (applied.transfer) params.set("is_transfer", applied.transfer);
+        if (applied.search.trim()) params.set("search", applied.search.trim());
+
+        const pageResult = await api.get<TransactionList>(`/transactions?${params.toString()}`);
+        allTransactions.push(...pageResult.items);
+        total = pageResult.total;
+        if (pageResult.items.length === 0) break;
+        offset += pageResult.items.length;
+      }
+
+      return allTransactions;
+    },
   });
 
   const createMutation = useMutation({
@@ -237,7 +271,22 @@ export default function TransactionsPage() {
     const next = { ...emptyFilters, month: filters.month };
     setFilters(next);
     setApplied(next);
+    setActiveTab("all");
     setPage(0);
+  }
+
+  function changeTransactionTab(tab: "all" | "income" | "spending" | "transfers") {
+    setActiveTab(tab);
+    setPage(0);
+    setFilters((previous) => {
+      const next = {
+        ...previous,
+        direction: tab === "income" ? "credit" : tab === "spending" ? "debit" : "",
+        transfer: tab === "transfers" ? "true" : tab === "all" ? "" : "false",
+      };
+      setApplied(next);
+      return next;
+    });
   }
 
   const groupedCategories = useMemo(
@@ -422,28 +471,64 @@ export default function TransactionsPage() {
         }
       />
 
-      <section className="stat-grid stat-grid-4" aria-label="Ledger totals">
-        <article className="stat-card">
-          <span>Income</span>
-          <span className="money">{formatMoney(data?.credits ?? "0")}</span>
-          <small>Transfers excluded</small>
-        </article>
-        <article className="stat-card">
-          <span>Spending</span>
-          <span className="money">{formatMoney(data?.debits ?? "0")}</span>
-          <small>Transfers excluded</small>
-        </article>
-        <article className="stat-card">
-          <span>Net</span>
-          <span className="money">{formatMoney(data?.net ?? "0")}</span>
-          <small>For the active filters</small>
-        </article>
-        <article className="stat-card">
-          <span>Transfers</span>
-          <span className="money">{formatMoney(data?.transfers ?? "0")}</span>
-          <small>Reported, never counted</small>
-        </article>
+      <section className="ui-metric-grid" aria-label="Ledger totals">
+        <MetricCard
+          label="Income"
+          value={formatMoney(data?.credits ?? "0")}
+          hint="Transfers excluded"
+          icon={TrendingUp}
+          tone="positive"
+        />
+        <MetricCard
+          label="Spending"
+          value={formatMoney(data?.debits ?? "0")}
+          hint="Transfers excluded"
+          icon={TrendingDown}
+          invertChange
+          tone="negative"
+        />
+        <MetricCard
+          label="Net cash flow"
+          value={formatMoney(data?.net ?? "0")}
+          hint="For the active filters"
+          icon={Wallet}
+        />
+        <MetricCard
+          label="Transfers"
+          value={formatMoney(data?.transfers ?? "0")}
+          hint="Reported, never counted"
+          icon={ArrowLeftRight}
+        />
       </section>
+
+      <Tabs value={activeTab} onValueChange={(value) => changeTransactionTab(value as typeof activeTab)}>
+        <TabsList aria-label="Transaction type">
+          <TabsTrigger value="all">All transactions</TabsTrigger>
+          <TabsTrigger value="income">Income</TabsTrigger>
+          <TabsTrigger value="spending">Spending</TabsTrigger>
+          <TabsTrigger value="transfers">Transfers</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>Daily activity</CardTitle>
+            <p className="ui-card-description">
+              Counts use all ledger pages matching the active month and filters.
+            </p>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <TransactionActivityHeatmap
+            month={applied.month}
+            transactions={activityQuery.data ?? []}
+            isLoading={activityQuery.isLoading}
+            isError={activityQuery.isError}
+            onRetry={() => void activityQuery.refetch()}
+          />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent>

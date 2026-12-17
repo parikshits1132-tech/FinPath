@@ -1,29 +1,40 @@
-const inr = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 2,
-  minimumFractionDigits: 2,
-});
+const currencyFormatters = new Map<string, Intl.NumberFormat>();
 
-const inrCompact = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+function currencyFormatter(currency: string, compact: boolean): Intl.NumberFormat {
+  const key = `${currency}:${compact ? "compact" : "exact"}`;
+  const cached = currencyFormatters.get(key);
+  if (cached) return cached;
+
+  const formatter = new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency,
+    ...(compact
+      ? { notation: "compact" as const, maximumFractionDigits: 1 }
+      : { maximumFractionDigits: 2, minimumFractionDigits: 2 }),
+  });
+  currencyFormatters.set(key, formatter);
+  return formatter;
+}
+
+/** Format any ISO currency in en-IN grouping, returning an em dash for invalid input. */
+export function formatCurrency(
+  value: string | number,
+  currency = "INR",
+  compact = false,
+): string {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (Number.isNaN(numeric)) return "—";
+  return currencyFormatter(currency, compact).format(numeric);
+}
 
 /** Format a money string/number as INR, returning an em dash for invalid input. */
 export function formatMoney(value: string | number): string {
-  const numeric = typeof value === "number" ? value : Number(value);
-  if (Number.isNaN(numeric)) return "—";
-  return inr.format(numeric);
+  return formatCurrency(value);
 }
 
 /** Compact INR formatting for axis labels and dense tiles. */
 export function formatMoneyCompact(value: string | number): string {
-  const numeric = typeof value === "number" ? value : Number(value);
-  if (Number.isNaN(numeric)) return "—";
-  return inrCompact.format(numeric);
+  return formatCurrency(value, "INR", true);
 }
 
 /** Format a percentage with an explicit sign when `signed` is true. */
@@ -37,7 +48,7 @@ export function formatPercent(value: number | null | undefined, signed = false):
 export function formatSignedMoney(value: string | number): string {
   const numeric = typeof value === "number" ? value : Number(value);
   if (Number.isNaN(numeric)) return "—";
-  const formatted = inr.format(Math.abs(numeric));
+  const formatted = formatMoney(Math.abs(numeric));
   return `${numeric >= 0 ? "+" : "−"}${formatted}`;
 }
 

@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MotionConfig } from "framer-motion";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AppLayout from "../app/layouts/AppLayout";
 import { TooltipProvider } from "../components/ui/tooltip";
@@ -64,16 +64,35 @@ function renderShell(initialEntry = "/dashboard") {
   );
 }
 
-describe("AppLayout Shell, Sidebar & Liquid Glass Navigation", () => {
-  it("toggles sidebar collapse and persists preference", () => {
-    localStorage.removeItem("finpath.sidebar.collapsed");
+afterEach(() => {
+  cleanup();
+  document.documentElement.classList.remove("dark");
+  localStorage.clear();
+});
+
+describe("AppLayout prototype shell & Liquid Glass navigation", () => {
+  it("renders the floating shell with desktop pill nav, tablet rail and mobile tab bar", () => {
     renderShell();
 
-    const collapseBtn = screen.getByRole("button", { name: "Collapse sidebar" });
-    fireEvent.click(collapseBtn);
+    const pillNav = screen.getByRole("navigation", { name: "Primary" });
+    const overviewLink = within(pillNav).getByRole("link", { name: "Overview" });
+    expect(overviewLink).toHaveAttribute("aria-current", "page");
+    expect(within(pillNav).getByRole("link", { name: "Budgets" })).toBeInTheDocument();
 
-    expect(localStorage.getItem("finpath.sidebar.collapsed")).toBe("true");
-    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Mobile navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Tablet rail navigation" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Collapse sidebar" })).not.toBeInTheDocument();
+  });
+
+  it("toggles dark mode, updates the root class and persists the theme", () => {
+    renderShell();
+
+    const toggle = screen.getByRole("button", { name: "Switch to dark theme" });
+    fireEvent.click(toggle);
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(localStorage.getItem("finpath.theme")).toBe("dark");
+    expect(screen.getByRole("button", { name: "Switch to light theme" })).toBeInTheDocument();
   });
 
   it("opens Liquid Glass command palette via Ctrl+K and navigates on selection", async () => {

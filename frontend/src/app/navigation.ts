@@ -11,6 +11,7 @@ import {
   TrendingUp,
   UploadCloud,
   Wallet,
+  Watch,
   type LucideIcon,
 } from "lucide-react";
 
@@ -40,6 +41,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: "Wealth",
     items: [
       { to: "/investments", label: "Investments", hint: "Portfolio & holdings", icon: TrendingUp },
+      { to: "/market", label: "Market", hint: "Prices, indices & FX", icon: Watch },
       { to: "/portfolio", label: "Assets & liabilities", hint: "What you own & owe", icon: Landmark },
       { to: "/net-worth", label: "Net worth", hint: "Trend & composition", icon: ChartNoAxesCombined },
     ],
@@ -63,12 +65,58 @@ export const NAV_SECTIONS: NavSection[] = [
 
 export const ALL_NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items);
 
+function navItem(to: string): NavItem {
+  const found = ALL_NAV_ITEMS.find((item) => item.to === to);
+  if (!found) throw new Error(`Unknown navigation destination: ${to}`);
+  return found;
+}
+
+/** Desktop liquid-glass pill navigation (prototype: single horizontal pill bar). */
+export const DESKTOP_PILLS: NavItem[] = [
+  "/dashboard",
+  "/transactions",
+  "/accounts",
+  "/budgets",
+  "/investments",
+  "/market",
+  "/insights",
+  "/reports",
+].map(navItem);
+
+/** Tablet slim icon rail (md..lg). */
+export const TABLET_RAIL: NavItem[] = [
+  "/dashboard",
+  "/accounts",
+  "/transactions",
+  "/budgets",
+  "/insights",
+].map(navItem);
+
+/** Mobile bottom liquid-glass tab bar (max 5 items, 44px targets). */
+export const MOBILE_TABS: NavItem[] = [
+  "/dashboard",
+  "/transactions",
+  "/accounts",
+  "/budgets",
+  "/insights",
+].map(navItem);
+
+/** Additional destinations surfaced in the profile menu. */
+export const SECONDARY_NAV: NavItem[] = [
+  "/net-worth",
+  "/goals",
+  "/portfolio",
+  "/imports",
+  "/settings",
+].map(navItem);
+
 export const ROUTE_TITLES: Record<string, string> = {
   "/dashboard": "Overview",
   "/transactions": "Transactions",
   "/accounts": "Accounts",
   "/budgets": "Budgets",
   "/investments": "Investments",
+  "/market": "Market",
   "/portfolio": "Assets & liabilities",
   "/net-worth": "Net worth",
   "/goals": "Financial goals",
@@ -79,5 +127,6 @@ export const ROUTE_TITLES: Record<string, string> = {
 };
 
 export function titleForPath(pathname: string): string {
+  if (pathname === "/") return "Overview";
   return ROUTE_TITLES[pathname] ?? "FinPath";
 }

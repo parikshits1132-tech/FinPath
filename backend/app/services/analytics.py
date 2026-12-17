@@ -167,12 +167,6 @@ def _aggregate_yearly(points: list[CashFlowPoint]) -> list[CashFlowPoint]:
         )
     return aggregated
 
-    return CashFlowSeries(
-        start_month=points[0].month if points else None,
-        end_month=points[-1].month if points else None,
-        points=points,
-    )
-
 
 def _next_month(value: date) -> date:
     """Return the first day of the month after ``value``."""

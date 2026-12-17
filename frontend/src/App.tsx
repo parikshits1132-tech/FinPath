@@ -11,7 +11,10 @@ const GoalsPage = lazy(() => import("./pages/GoalsPage"));
 const ImportPage = lazy(() => import("./pages/ImportPage"));
 const InsightsPage = lazy(() => import("./pages/InsightsPage"));
 const InvestmentsPage = lazy(() => import("./pages/InvestmentsPage"));
-const LoginPage = lazy(() => import("./pages/LoginPage"));
+const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
+const CreateAccountPage = lazy(() => import("./pages/auth/CreateAccountPage"));
+const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
+const MarketOverviewPage = lazy(() => import("./pages/MarketOverviewPage"));
 const NetWorthPage = lazy(() => import("./pages/NetWorthPage"));
 const PortfolioPage = lazy(() => import("./pages/PortfolioPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
@@ -38,6 +41,8 @@ export default function App() {
     <Suspense fallback={<FullPageLoader />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/create-account" element={<CreateAccountPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<RequireAuth />}>
           <Route element={<AppLayout />}>
             <Route index element={<DashboardPage />} />
@@ -46,6 +51,7 @@ export default function App() {
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/budgets" element={<BudgetsPage />} />
             <Route path="/investments" element={<InvestmentsPage />} />
+            <Route path="/market" element={<MarketOverviewPage />} />
             <Route path="/portfolio" element={<PortfolioPage />} />
             <Route path="/net-worth" element={<NetWorthPage />} />
             <Route path="/goals" element={<GoalsPage />} />

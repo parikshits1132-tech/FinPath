@@ -1,33 +1,30 @@
-/** Official Arctic Blue & financial semantic chart palette. */
+/** Semantic chart colors resolve against the active light or dark theme. */
 export const CHART_COLORS = {
-  navy: "#101B35",
-  primary: "#254B91",
-  accent: "#4D8DF7",
-  soft: "#DCEAFF",
-  income: "#059669",
-  incomeSoft: "#6EE7B7",
-  expense: "#DC2626",
-  expenseSoft: "#FCA5A5",
-  net: "#254B91",
-  neutral: "#8B9AB5",
-  positive: "#059669",
-  warning: "#D97706",
-  negative: "#DC2626",
-  ai: "#6366F1",
+  navy: "var(--chart-neutral)",
+  primary: "var(--chart-primary)",
+  accent: "var(--chart-primary)",
+  soft: "var(--chart-inactive)",
+  income: "var(--chart-income)",
+  incomeSoft: "var(--chart-income-soft)",
+  expense: "var(--chart-expense)",
+  expenseSoft: "var(--chart-expense-soft)",
+  net: "var(--chart-primary)",
+  savings: "var(--chart-savings)",
+  neutral: "var(--chart-neutral)",
+  positive: "var(--chart-income)",
+  warning: "var(--chart-warning)",
+  negative: "var(--chart-expense)",
+  ai: "var(--chart-primary)",
 } as const;
 
 export const CATEGORY_COLORS = [
-  "#254B91",
-  "#4D8DF7",
-  "#059669",
-  "#6366F1",
-  "#D97706",
-  "#DC2626",
-  "#0EA5E9",
-  "#10B981",
-  "#8B5CF6",
-  "#64748B",
+  "var(--chart-primary)",
+  "var(--chart-income)",
+  "var(--chart-expense)",
+  "var(--chart-savings)",
+  "var(--chart-neutral)",
+  "var(--chart-inactive)",
 ] as const;
 
-export const GRID_STROKE = "#E3EAF6";
-export const AXIS_STROKE = "#5B6B88";
+export const GRID_STROKE = "transparent";
+export const AXIS_STROKE = "var(--chart-axis)";

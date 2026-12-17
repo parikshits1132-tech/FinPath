@@ -188,10 +188,6 @@ class MarketDataService:
 
     async def store_price(self, quote: MarketDataQuote) -> MarketPrice | None:
         is_valid, data_status, rejection_reason = self.validator.validate_quote(quote)
-        if not is_valid:
-            logger.warning(
-                "Rejecting price for %s: %s", quote.asset_symbol, rejection_reason
-            )
 
         existing = await self.price_repo.get_latest_price(
             quote.asset_symbol, quote.asset_type, quote.provider
@@ -203,8 +199,15 @@ class MarketDataService:
             )
             return existing
 
-        # Never persist an invalid price for a symbol that has no stored price yet.
-        if not is_valid and existing is None:
+        # Never persist a missing or non-positive price for a symbol with no
+        # stored price. Stale quotes are still stored (marked ``stale``) so
+        # holdings show the latest available provider data with a freshness
+        # warning instead of "unavailable" — nothing is ever presented as live
+        # unless the provider genuinely supplies it fresh.
+        if not is_valid and data_status != "stale" and existing is None:
+            logger.warning(
+                "Rejecting price for %s: %s", quote.asset_symbol, rejection_reason
+            )
             return None
 
         return await self.price_repo.upsert_price(

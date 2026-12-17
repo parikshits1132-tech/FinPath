@@ -1,17 +1,19 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, CreditCard, Landmark, Plus, Wallet } from "lucide-react";
+import { Archive, Banknote, CreditCard, Landmark, Plus, Smartphone, Wallet } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { ApiError, api } from "../api";
+import { ChartSurface } from "../components/charts/chart-surface";
 import { ConfirmationDialog } from "../components/shared/confirmation-dialog";
 import { PageHeader } from "../components/shared/page-header";
 import { RecordImportCard } from "../components/shared/record-import";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +24,8 @@ import {
 } from "../components/ui/dialog";
 import { FormField, TextField } from "../components/ui/form-field";
 import { Input, Select } from "../components/ui/input";
-import { EmptyState, ErrorState, MetricSkeleton } from "../components/ui/states";
+import { EmptyState, ErrorState, LoadingState, MetricSkeleton } from "../components/ui/states";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { formatDate, formatMoney } from "../lib/format";
 import type { Account, AccountType, DashboardOverview } from "../types";
 
@@ -69,8 +72,17 @@ const emptyForm: AccountForm = {
   opening_balance_date: today(),
 };
 
+function accountTypeIcon(accountType: AccountType) {
+  if (accountType === "credit_card") return CreditCard;
+  if (accountType === "wallet") return Wallet;
+  if (accountType === "cash") return Banknote;
+  if (accountType === "checking") return Smartphone;
+  return Landmark;
+}
+
 export default function AccountsPage() {
   const queryClient = useQueryClient();
+  const [accountTab, setAccountTab] = useState("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
   const [forceDeletePrompt, setForceDeletePrompt] = useState<{
@@ -217,9 +229,104 @@ export default function AccountsPage() {
   const active = accounts.filter((account) => account.is_active);
   const cashAccounts = active.filter((account) => account.account_type !== "credit_card");
   const cardAccounts = active.filter((account) => account.account_type === "credit_card");
+  const allCardAccounts = accounts.filter((account) => account.account_type === "credit_card");
   const overview = overviewQuery.data?.accounts;
   const cashTotal = Number(overview?.cash_and_bank_total ?? 0);
   const cardTotal = Number(overview?.credit_card_outstanding ?? 0);
+  const bankAccounts = accounts.filter(
+    (account) => account.account_type === "savings" || account.account_type === "checking",
+  );
+  const walletAccounts = accounts.filter((account) => account.account_type === "wallet");
+  const accountTabs = [
+    { value: "all", label: "All", accounts },
+    { value: "banks", label: "Bank accounts", accounts: bankAccounts },
+    { value: "cards", label: "Cards", accounts: allCardAccounts },
+    { value: "wallets", label: "UPI & Wallets", accounts: walletAccounts },
+  ];
+
+  function renderAccountCards(items: Account[]) {
+    if (items.length === 0) {
+      return (
+        <EmptyState
+          title="No accounts in this group"
+          description="Choose another account type or add an account to see it here."
+        />
+      );
+    }
+
+    return (
+      <section className="account-grid" aria-label="Accounts">
+        {items.map((account) => {
+          const AccountIcon = accountTypeIcon(account.account_type);
+          return (
+            <article
+              key={account.id}
+              className={`ui-card account-card ${account.is_active ? "" : "account-card-inactive"}`}
+            >
+              <div className="account-top">
+                <div className="account-identity">
+                  <span className="account-type-icon" aria-hidden="true">
+                    <AccountIcon size={20} />
+                  </span>
+                  <div className="account-name">
+                    <h3>{account.name}</h3>
+                    <small>{account.institution_name || "Institution not available"}</small>
+                  </div>
+                </div>
+                <div className="account-badges">
+                  <Badge variant={account.account_type === "credit_card" ? "info" : "neutral"}>
+                    {typeLabels[account.account_type]}
+                  </Badge>
+                  {!account.is_active && <Badge variant="neutral">Archived</Badge>}
+                </div>
+              </div>
+              <div className="account-balance">
+                <span>Derived balance</span>
+                <span
+                  className={`money ${Number(account.derived_balance) < 0 ? "money-negative" : ""}`}
+                >
+                  {formatMoney(account.derived_balance)}
+                </span>
+              </div>
+              <div className="account-meta">
+                <span>{account.masked_account_number ?? "Identifier not available"}</span>
+                <span>{account.transaction_count} transactions</span>
+                <span>Opened {formatDate(account.opening_balance_date)}</span>
+              </div>
+              <div className="account-actions">
+                <Button variant="outline" size="sm" onClick={() => openEdit(account)}>
+                  Edit
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => archiveMutation.mutate(account)}
+                  disabled={archiveMutation.isPending}
+                >
+                  <Archive size={14} aria-hidden="true" />
+                  {account.is_active ? "Archive" : "Restore"}
+                </Button>
+                <ConfirmationDialog
+                  title="Delete this account?"
+                  description={`${account.name} will be removed. Accounts with transactions need a second confirmation. Archiving keeps history and hides the account from new imports.`}
+                  confirmLabel="Delete"
+                  destructive
+                  onConfirm={async () => {
+                    await removeAccount(account);
+                  }}
+                  trigger={
+                    <Button variant="ghost" size="sm" className="account-delete-button">
+                      Delete
+                    </Button>
+                  }
+                />
+              </div>
+            </article>
+          );
+        })}
+      </section>
+    );
+  }
 
   return (
     <div className="ui-page">
@@ -289,6 +396,76 @@ export default function AccountsPage() {
             </article>
           </section>
 
+          <section className="account-balance-split-section" aria-label="Balance split">
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Balance split</CardTitle>
+                  <p className="ui-card-description">
+                    Cash and bank balances compared with credit card debt.
+                  </p>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {overviewQuery.isLoading ? (
+                  <LoadingState label="Loading account balance split" rows={1} />
+                ) : overviewQuery.isError ? (
+                  <ErrorState
+                    message="Account balance split could not be loaded."
+                    onRetry={() => void overviewQuery.refetch()}
+                  />
+                ) : Math.abs(cashTotal) + Math.abs(cardTotal) === 0 ? (
+                  <EmptyState
+                    title="No balances to compare"
+                    description="Account balance values will appear here once they are available."
+                  />
+                ) : (
+                  <ChartSurface
+                    ariaLabel="Cash and bank balance compared with credit card debt"
+                    className="account-balance-chart"
+                  >
+                    <div className="account-balance-bars">
+                      {[
+                        {
+                          label: "Cash & bank",
+                          amount: cashTotal,
+                          color: "var(--chart-income)",
+                        },
+                        {
+                          label: "Credit card debt",
+                          amount: -Math.abs(cardTotal),
+                          color: "var(--chart-expense)",
+                        },
+                      ].map((item) => {
+                        const width =
+                          (Math.abs(item.amount) / Math.max(Math.abs(cashTotal), Math.abs(cardTotal))) *
+                          100;
+                        return (
+                          <div className="account-balance-row" key={item.label}>
+                            <span>{item.label}</span>
+                            <div
+                              className="account-balance-track"
+                              role="img"
+                              aria-label={`${item.label}: ${formatMoney(item.amount)}`}
+                            >
+                              <span
+                                style={{
+                                  width: `${width}%`,
+                                  background: item.color,
+                                }}
+                              />
+                            </div>
+                            <strong>{formatMoney(item.amount)}</strong>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </ChartSurface>
+                )}
+              </CardContent>
+            </Card>
+          </section>
+
           {accounts.length === 0 ? (
             <EmptyState
               title="No accounts yet"
@@ -296,65 +473,20 @@ export default function AccountsPage() {
               action={<Button onClick={openCreate}>Add account</Button>}
             />
           ) : (
-            <section className="account-grid" aria-label="Accounts">
-              {accounts.map((account) => (
-                <article
-                  key={account.id}
-                  className={`ui-card account-card ${account.is_active ? "" : "account-card-inactive"}`}
-                >
-                  <div className="account-top">
-                    <div>
-                      <h3>{account.name}</h3>
-                      <small>
-                        {account.institution_name ?? "No institution"}
-                        {account.masked_account_number ? ` · ${account.masked_account_number}` : ""}
-                      </small>
-                    </div>
-                    <Badge variant={account.account_type === "credit_card" ? "info" : "neutral"}>
-                      {typeLabels[account.account_type]}
-                    </Badge>
-                  </div>
-                  <div className="account-balance">
-                    <span>Derived balance</span>
-                    <span className={`money ${Number(account.derived_balance) < 0 ? "money-negative" : ""}`}>
-                      {formatMoney(account.derived_balance)}
-                    </span>
-                  </div>
-                  <div className="account-meta">
-                    <span>{account.transaction_count} transactions</span>
-                    <span>Opened {formatDate(account.opening_balance_date)}</span>
-                  </div>
-                  <div className="account-actions">
-                    <Button variant="outline" size="sm" onClick={() => openEdit(account)}>
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => archiveMutation.mutate(account)}
-                      disabled={archiveMutation.isPending}
-                    >
-                      <Archive size={14} aria-hidden="true" />
-                      {account.is_active ? "Archive" : "Restore"}
-                    </Button>
-                    <ConfirmationDialog
-                      title="Delete this account?"
-                      description={`${account.name} will be removed. Accounts with transactions need a second confirmation. Archiving keeps history and hides the account from new imports.`}
-                      confirmLabel="Delete"
-                      destructive
-                      onConfirm={async () => {
-                        await removeAccount(account);
-                      }}
-                      trigger={
-                        <Button variant="danger" size="sm">
-                          Delete
-                        </Button>
-                      }
-                    />
-                  </div>
-                </article>
-              ))}
-            </section>
+            <Tabs value={accountTab} onValueChange={setAccountTab}>
+              <TabsList aria-label="Filter accounts">
+                {accountTabs.map((tab) => (
+                  <TabsTrigger key={tab.value} value={tab.value}>
+                    {tab.label}
+                    <span className="account-tab-count">{tab.accounts.length}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <TabsContent value="all">{renderAccountCards(accounts)}</TabsContent>
+              <TabsContent value="banks">{renderAccountCards(bankAccounts)}</TabsContent>
+              <TabsContent value="cards">{renderAccountCards(allCardAccounts)}</TabsContent>
+              <TabsContent value="wallets">{renderAccountCards(walletAccounts)}</TabsContent>
+            </Tabs>
           )}
 
           <RecordImportCard

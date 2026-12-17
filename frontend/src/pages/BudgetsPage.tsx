@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { api } from "../api";
+import { ChartSurface } from "../components/charts/chart-surface";
+import { DotMatrixProgress } from "../components/charts/dot-matrix-progress";
 import { ConfirmationDialog } from "../components/shared/confirmation-dialog";
 import { PageHeader } from "../components/shared/page-header";
 import { Badge } from "../components/ui/badge";
@@ -22,7 +24,6 @@ import {
 } from "../components/ui/dialog";
 import { FormField } from "../components/ui/form-field";
 import { Input, Select } from "../components/ui/input";
-import { Progress } from "../components/ui/feedback";
 import { EmptyState, ErrorState, LoadingState, MetricSkeleton } from "../components/ui/states";
 import { currentMonth, formatMoney, formatPercent, formatMonth } from "../lib/format";
 import type { Budget, Category, DashboardBudgets } from "../types";
@@ -223,7 +224,7 @@ export default function BudgetsPage() {
             <div className="ui-module-grid">
               {budgets.map((budget) => {
                 const percent = Math.max(0, budget.percent_used);
-                const near = !budget.is_over_budget && percent >= 80;
+                const near = !budget.is_over_budget && percent > 80;
                 return (
                   <Card key={budget.id}>
                     <CardHeader>
@@ -244,10 +245,16 @@ export default function BudgetsPage() {
                       </Badge>
                     </CardHeader>
                     <CardContent>
-                      <Progress
-                        value={Math.min(100, percent)}
-                        tone={budget.is_over_budget ? "danger" : near ? "warning" : "success"}
-                      />
+                      <ChartSurface
+                        ariaLabel={`${budget.category_name} budget utilisation`}
+                        className="budget-category-progress"
+                      >
+                        <DotMatrixProgress
+                          value={percent}
+                          label={`${budget.category_name} budget utilisation`}
+                          dots={20}
+                        />
+                      </ChartSurface>
                       <dl className="ui-detail-list ui-budget-detail">
                         <div>
                           <dt>Remaining</dt>

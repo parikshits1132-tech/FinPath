@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
-import { formatMoney } from "../../lib/format";
+import { formatMoney, formatPercent } from "../../lib/format";
 import type { AllocationSlice, CashFlowCategory } from "../../types";
 import { EmptyState } from "../ui/states";
+import { ChartSurface } from "./chart-surface";
 import { ChartTooltip } from "./chart-tooltip";
+import { useChartAnimation } from "./use-chart-animation";
 import { CATEGORY_COLORS } from "./theme";
 
 interface Slice {
@@ -20,43 +23,67 @@ function Donut({
   total: number;
   ariaLabel: string;
 }) {
+  const animate = useChartAnimation();
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const ranked = [...data].sort((a, b) => b.value - a.value);
+
   if (data.length === 0 || total <= 0) {
     return <EmptyState title="Nothing recorded" description="Data will appear once transactions exist." />;
   }
+
   return (
-    <div className="ui-donut" role="img" aria-label={ariaLabel}>
-      <ResponsiveContainer width="100%" height={240}>
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="value"
-            nameKey="name"
-            innerRadius={68}
-            outerRadius={98}
-            paddingAngle={2}
-            strokeWidth={0}
-            animationDuration={420}
-          >
-            {data.map((entry, index) => (
-              <Cell key={entry.name} fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]} />
-            ))}
-          </Pie>
-          <Tooltip content={<ChartTooltip />} />
-        </PieChart>
-      </ResponsiveContainer>
-      <ul className="ui-chart-legend">
-        {data.map((entry, index) => (
-          <li key={entry.name}>
-            <span
-              className="ui-legend-swatch"
-              style={{ background: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}
-            />
-            <span>{entry.name}</span>
-            <strong>{formatMoney(entry.value)}</strong>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ChartSurface ariaLabel={ariaLabel} className="ui-donut">
+      <div className="chart-donut-plot">
+        <ResponsiveContainer width="100%" height={240}>
+          <PieChart accessibilityLayer>
+            <Pie
+              data={data}
+              dataKey="value"
+              nameKey="name"
+              innerRadius={66}
+              outerRadius={96}
+              paddingAngle={2}
+              strokeWidth={0}
+              isAnimationActive={animate}
+              animationDuration={420}
+              onMouseEnter={(_, index) => setActiveIndex(index)}
+              onMouseLeave={() => setActiveIndex(null)}
+            >
+              {data.map((entry, index) => (
+                <Cell
+                  key={`${entry.name}-${index}`}
+                  fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]}
+                  fillOpacity={activeIndex !== null && activeIndex !== index ? 0.3 : 1}
+                />
+              ))}
+            </Pie>
+            <Tooltip content={<ChartTooltip total={total} />} />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="chart-donut-center" aria-hidden="true">
+          <span>Total</span>
+          <strong>{formatMoney(total)}</strong>
+        </div>
+      </div>
+      <ol className="ui-chart-legend chart-ranked-legend">
+        {ranked.map((entry) => {
+          const index = data.findIndex((slice) => slice.name === entry.name);
+          const share = total > 0 ? (entry.value / total) * 100 : 0;
+          return (
+            <li key={entry.name}>
+              <span
+                className="ui-legend-swatch"
+                style={{ background: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }}
+                aria-hidden="true"
+              />
+              <span className="chart-ranked-name">{entry.name}</span>
+              <span className="chart-ranked-share">{formatPercent(share)}</span>
+              <strong>{formatMoney(entry.value)}</strong>
+            </li>
+          );
+        })}
+      </ol>
+    </ChartSurface>
   );
 }
 

@@ -1,0 +1,161 @@
+/* ==========================================================================
+   FinPath Liquid Glass & motion utilities
+   Extracted exactly from the Stitch-generated HTML prototypes.
+   ========================================================================== */
+
+/* ── Motion keyframes ── */
+@keyframes orbDriftA {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(28px, -22px) scale(1.06); }
+}
+@keyframes orbDriftB {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-24px, 22px) scale(0.95); }
+}
+@keyframes cardFadeRise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes float6s {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+@keyframes lightSweep {
+  0% { transform: translateX(-140%) skewX(-18deg); }
+  100% { transform: translateX(240%) skewX(-18deg); }
+}
+@keyframes pathTrace {
+  0% { stroke-dashoffset: 48; }
+  50% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -48; }
+}
+@keyframes modalRise {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes stepSlide {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes stepSlideBack {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes envFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes ringPulse {
+  0% { transform: scale(0.85); opacity: 0.7; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ── Orb drifts ── */
+.orb-a { animation: orbDriftA 24s ease-in-out infinite; }
+.orb-b { animation: orbDriftB 28s ease-in-out infinite; }
+
+/* ── Motion classes ── */
+.card-fade-rise { animation: cardFadeRise 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* Prototype alias used on bento cards */
+.card-enter { animation: cardFadeRise 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.step-panel { animation: stepSlide 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.step-panel-back { animation: stepSlideBack 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.float-loop { animation: float6s 6s ease-in-out infinite; }
+.shake-error { animation: shakeX 360ms cubic-bezier(0.22, 1, 0.36, 1); }
+.modal-enter { animation: modalRise 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.env-float { animation: envFloat 2.6s ease-in-out infinite; }
+.ring-pulse { animation: ringPulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.logo-loader-path { stroke-dasharray: 48; animation: pathTrace 1.3s ease-in-out infinite; }
+.skeleton-shimmer {
+  background: linear-gradient(90deg, rgba(226,232,240,0.45) 25%, rgba(241,245,249,0.85) 50%, rgba(226,232,240,0.45) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite linear;
+}
+
+/* ── Liquid Glass surfaces ── */
+.liquid-glass {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border-top: 1px solid rgba(255, 255, 255, 0.78);
+  border-left: 1px solid rgba(255, 255, 255, 0.78);
+  border-right: 1px solid rgba(16, 24, 40, 0.08);
+  border-bottom: 1px solid rgba(16, 24, 40, 0.08);
+  box-shadow: 0 24px 60px rgba(16, 24, 40, 0.09);
+}
+.dark .liquid-glass {
+  background: rgba(17, 22, 36, 0.72);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-right: 1px solid rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+/* Canonical floating-surface glass used by popovers, menus and the command palette. */
+.glass-surface {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 24px 60px rgba(16, 24, 40, 0.12);
+}
+.dark .glass-surface {
+  background: rgba(17, 22, 36, 0.86);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+/* Darker glass preview (used in dashboard insights) */
+.glass-dark-preview {
+  background: rgba(11, 15, 26, 0.48);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 24px 48px rgba(7, 10, 18, 0.35);
+}
+
+/* ── Primary gradient button ── */
+.btn-gradient-primary {
+  background: linear-gradient(135deg, #153BB0 0%, #1F54E0 60%, #2563EB 100%);
+}
+
+/* ── Sweep highlight on hover ── */
+.btn-sweep {
+  transform: translateX(-140%) skewX(-18deg);
+}
+button:hover .btn-sweep {
+  animation: lightSweep 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ── Hatched data fills ── */
+.hatched-green {
+  background-image:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,0.28) 0px, rgba(255,255,255,0.28) 2px, transparent 2px, transparent 6px),
+    linear-gradient(90deg, #22C55E 0%, #7BE35A 100%);
+}
+.hatched-blue {
+  background-image:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,0.28) 0px, rgba(255,255,255,0.28) 2px, transparent 2px, transparent 6px),
+    linear-gradient(90deg, #2F6BFF 0%, #27D3E6 100%);
+}
+.hatched-pink {
+  background-image:
+    repeating-linear-gradient(-55deg, rgba(255,255,255,0.28) 0px, rgba(255,255,255,0.28) 2px, transparent 2px, transparent 6px),
+    linear-gradient(90deg, #FF4D8D 0%, #FF9F43 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-a, .orb-b, .card-fade-rise, .step-panel, .step-panel-back, .float-loop,
+  .shake-error, .modal-enter, .env-float, .ring-pulse, .logo-loader-path,
+  .skeleton-shimmer, .btn-sweep, button:hover .btn-sweep { animation: none !important; }
+}

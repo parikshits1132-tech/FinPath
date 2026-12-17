@@ -741,9 +741,42 @@ export interface HoldingsPreview {
   detected_columns: Record<string, string | null>;
 }
 
+export type RecordDataset = "assets" | "liabilities" | "balances";
+
 export type RecordAction = "create" | "update" | "no_change";
 
-export type RecordDataset = "assets" | "liabilities" | "balances";
+export interface MarketOverview {
+  instruments: number;
+  latest_prices: number;
+  exchange_rate_rows: number;
+  newest_price_at: string | null;
+  oldest_price_at: string | null;
+  providers: Array<{ name: string; configured: boolean }>;
+  note: string;
+}
+
+export interface MarketQuote {
+  id: string;
+  asset_symbol: string;
+  asset_type: InvestmentAssetType;
+  provider: string;
+  provider_asset_id: string | null;
+  price: string;
+  quote_currency: string;
+  market_timestamp: string;
+  retrieved_at: string;
+  data_status: PriceStatus;
+  open_price: string | null;
+  high_price: string | null;
+  low_price: string | null;
+  volume: string | null;
+}
+
+export interface ProviderHealth {
+  name: string;
+  configured: boolean;
+  available: boolean;
+}
 
 export interface RecordPreviewRow {
   row_number: number;

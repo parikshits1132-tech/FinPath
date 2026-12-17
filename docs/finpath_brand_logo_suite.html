@@ -1,0 +1,316 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finpath — Brand Logo Suite</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas-backdrop': '#EEF2F6',
+        'shell-surface': '#F6F8FB',
+        'accent-blue': '#2F6BFF',
+        'accent-cyan': '#27D3E6',
+        'accent-lime': '#7BE35A',
+        'accent-green': '#22C55E',
+        'accent-pink': '#FF4D8D',
+        'accent-orange': '#FF9F43',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#166534',
+        'warning': '#C2410C',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEDD5',
+        'on-warning-container': '#9A3412',
+        'tooltip-surface': '#0B0F1A',
+        'on-tooltip': '#F5F7FA',
+        'tooltip-highlight': '#7BE35A',
+        'light-primary': '#1F54E0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2F6BFF',
+        'light-on-primary-container': '#060606',
+        'light-secondary': '#495C95',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E0E7FF',
+        'light-on-secondary-container': '#1E3A8A',
+        'light-tertiary': '#943700',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFEDD5',
+        'light-on-tertiary-container': '#7C2D12',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+        'light-background': '#EEF2F6',
+        'light-on-background': '#0B0F1A',
+        'light-surface': '#F6F8FB',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8FAFC',
+        'light-surface-container': '#F1F5F9',
+        'light-surface-container-high': '#E6ECF4',
+        'light-surface-container-highest': '#DCE3EE',
+        'light-on-surface': '#0B0F1A',
+        'light-surface-variant': '#E5E7EB',
+        'light-on-surface-variant': '#626875',
+        'light-outline': '#9CA3AF',
+        'light-outline-variant': '#E2E8F0',
+        'light-inverse-surface': '#0B0F1A',
+        'light-inverse-on-surface': '#F5F7FA',
+        'light-inverse-primary': '#93C5FD',
+        'light-shadow': '#101828',
+        'light-scrim': '#0B0F1A',
+        'dark-primary': '#60A5FA',
+        'dark-on-primary': '#070A12',
+        'dark-primary-container': '#2F6BFF',
+        'dark-on-primary-container': '#060606',
+        'dark-secondary': '#93C5FD',
+        'dark-on-secondary': '#0B0F1A',
+        'dark-secondary-container': '#1E293B',
+        'dark-on-secondary-container': '#E2E8F0',
+        'dark-tertiary': '#FFB596',
+        'dark-on-tertiary': '#431407',
+        'dark-tertiary-container': '#9A3412',
+        'dark-on-tertiary-container': '#FFEDD5',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#070A12',
+        'dark-on-background': '#F5F7FA',
+        'dark-surface': '#0D111C',
+        'dark-surface-dim': '#070A12',
+        'dark-surface-bright': '#1E2436',
+        'dark-surface-container-lowest': '#111624',
+        'dark-surface-container-low': '#151B2B',
+        'dark-surface-container': '#1A2235',
+        'dark-surface-container-high': '#222C42',
+        'dark-surface-container-highest': '#2A3650',
+        'dark-on-surface': '#F5F7FA',
+        'dark-surface-variant': '#263044',
+        'dark-on-surface-variant': '#A8B3C7',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#263044',
+        'dark-inverse-surface': '#F5F7FA',
+        'dark-inverse-on-surface': '#0B0F1A',
+        'dark-inverse-primary': '#2F6BFF',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'card-pad': '24px',
+        'shell-pad': '32px',
+        'target-min': '44px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'caption': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '70px', letterSpacing: '-1.28px', fontWeight: '700' }],
+        'display-xl-mobile': ['44px', { lineHeight: '48px', letterSpacing: '-0.88px', fontWeight: '700' }],
+        'display-lg': ['48px', { lineHeight: '53px', letterSpacing: '-0.96px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.64px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '500' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'caption-xs': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'card-hover': '240ms',
+        'control-tap': '180ms',
+        'tooltip-enter': '160ms',
+      },
+      transitionDelay: {
+        'card-hover': '0ms',
+        'control-tap': '0ms',
+        'tooltip-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'card-hover': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'control-tap': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'tooltip-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <style>
+    .app-icon-bg {
+      background: linear-gradient(135deg, #2F6BFF 0%, #4F46E5 55%, #7C3AED 100%);
+      box-shadow: 0 18px 40px -10px rgba(47, 107, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+  </style>
+</head>
+<body class="bg-transparent text-light-on-surface font-body antialiased m-0 p-0">
+  <div class="w-full max-w-[960px] bg-light-surface rounded-2xl border border-light-outline-variant p-shell-pad shadow-[0_12px_40px_rgba(16,24,40,0.08)] flex flex-col gap-gutter-xl">
+
+    <!-- Top Row: Primary Horizontal Lockup + Symbol & 24px Scale + App Icon -->
+    <div class="grid grid-cols-12 gap-gutter-xl">
+
+      <!-- 1. Primary Horizontal Lockup -->
+      <section class="col-span-12 md:col-span-6 bg-light-surface-container-lowest rounded-xl border border-light-outline-variant p-card-pad flex flex-col justify-between gap-gutter-xl min-h-[210px]">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Horizontal lockup</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant">Inter · 12px gap</span>
+        </div>
+        <div class="flex items-center justify-center py-gutter-lg">
+          <div class="inline-flex items-center gap-gutter-md">
+            <svg width="52" height="52" viewBox="0 0 48 48" fill="none" aria-label="Finpath symbol">
+              <defs>
+                <linearGradient id="fpGradMain" x1="8" y1="40" x2="40" y2="8" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#2F6BFF"></stop>
+                  <stop offset="52%" stop-color="#27D3E6"></stop>
+                  <stop offset="100%" stop-color="#7BE35A"></stop>
+                </linearGradient>
+              </defs>
+              <circle cx="12" cy="37" r="3.4" fill="#2F6BFF"></circle>
+              <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="url(#fpGradMain)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="url(#fpGradMain)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span class="font-headline text-display-md font-semibold tracking-tight text-light-on-surface">finpath</span>
+          </div>
+        </div>
+        <p class="font-caption text-caption-xs text-light-on-surface-variant">Continuous monoline S-curve · electric blue → cyan → lime</p>
+      </section>
+
+      <!-- 2. Symbol-Only + 24px Scale Check -->
+      <section class="col-span-12 md:col-span-3 bg-light-surface-container-lowest rounded-xl border border-light-outline-variant p-card-pad flex flex-col justify-between gap-gutter-lg min-h-[210px]">
+        <span class="font-label text-label-sm text-light-on-surface-variant">Symbol &amp; 24px scale</span>
+        <div class="flex items-end justify-center gap-gutter-lg py-gutter-sm">
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <svg width="64" height="64" viewBox="0 0 48 48" fill="none" aria-label="Finpath symbol 64px">
+              <defs>
+                <linearGradient id="fpGrad64" x1="8" y1="40" x2="40" y2="8" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#2F6BFF"></stop>
+                  <stop offset="52%" stop-color="#27D3E6"></stop>
+                  <stop offset="100%" stop-color="#7BE35A"></stop>
+                </linearGradient>
+              </defs>
+              <circle cx="12" cy="37" r="3.4" fill="#2F6BFF"></circle>
+              <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="url(#fpGrad64)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="url(#fpGrad64)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant">64px</span>
+          </div>
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <svg width="32" height="32" viewBox="0 0 48 48" fill="none" aria-label="Finpath symbol 32px">
+              <circle cx="12" cy="37" r="3.4" fill="#2F6BFF"></circle>
+              <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="url(#fpGrad64)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="url(#fpGrad64)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant">32px</span>
+          </div>
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none" aria-label="Finpath symbol 24px">
+              <circle cx="12" cy="37" r="3.6" fill="#2F6BFF"></circle>
+              <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="url(#fpGrad64)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="url(#fpGrad64)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant">24px</span>
+          </div>
+        </div>
+        <p class="font-caption text-caption-xs text-light-on-surface-variant">Round caps · geometric</p>
+      </section>
+
+      <!-- 3. App Icon (Rounded Square Blue-Violet Gradient) -->
+      <section class="col-span-12 md:col-span-3 bg-light-surface-container-lowest rounded-xl border border-light-outline-variant p-card-pad flex flex-col justify-between gap-gutter-lg min-h-[210px]">
+        <span class="font-label text-label-sm text-light-on-surface-variant">App icon</span>
+        <div class="flex items-center justify-center py-gutter-xs">
+          <div class="w-[88px] h-[88px] rounded-xl app-icon-bg flex items-center justify-center">
+            <svg width="52" height="52" viewBox="0 0 48 48" fill="none" aria-label="Finpath app icon">
+              <circle cx="12" cy="37" r="3.4" fill="#FFFFFF"></circle>
+              <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </div>
+        </div>
+        <p class="font-caption text-caption-xs text-light-on-surface-variant">Blue–violet gradient squircle</p>
+      </section>
+    </div>
+
+    <!-- Bottom Row: Solid Black on Light + Solid White on Dark -->
+    <div class="grid grid-cols-12 gap-gutter-xl">
+
+      <!-- 4. Solid Black on Light -->
+      <section class="col-span-12 md:col-span-6 bg-light-surface-container-lowest rounded-xl border border-light-outline-variant p-card-pad flex flex-col justify-between gap-gutter-xl min-h-[168px]">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Monochrome — Light</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant">#0B0F1A</span>
+        </div>
+        <div class="flex items-center justify-between gap-gutter-lg px-gutter-sm">
+          <div class="inline-flex items-center gap-gutter-md">
+            <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-label="Finpath monochrome black lockup">
+              <circle cx="12" cy="37" r="3.4" fill="#0B0F1A"></circle>
+              <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="#0B0F1A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="#0B0F1A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span class="font-headline text-display-lg-mobile font-semibold tracking-tight text-light-on-background">finpath</span>
+          </div>
+          <svg width="36" height="36" viewBox="0 0 48 48" fill="none" aria-label="Finpath monochrome black symbol">
+            <circle cx="12" cy="37" r="3.4" fill="#0B0F1A"></circle>
+            <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="#0B0F1A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="#0B0F1A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+      </section>
+
+      <!-- 5. Solid White on Dark -->
+      <section class="col-span-12 md:col-span-6 bg-dark-background rounded-xl border border-dark-outline-variant p-card-pad flex flex-col justify-between gap-gutter-xl min-h-[168px]">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm text-dark-on-surface-variant">Monochrome — Dark</span>
+          <span class="font-mono text-mono-sm text-dark-on-surface-variant">#F5F7FA</span>
+        </div>
+        <div class="flex items-center justify-between gap-gutter-lg px-gutter-sm">
+          <div class="inline-flex items-center gap-gutter-md">
+            <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-label="Finpath monochrome white lockup">
+              <circle cx="12" cy="37" r="3.4" fill="#F5F7FA"></circle>
+              <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="#F5F7FA" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="#F5F7FA" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span class="font-headline text-display-lg-mobile font-semibold tracking-tight text-dark-on-background">finpath</span>
+          </div>
+          <svg width="36" height="36" viewBox="0 0 48 48" fill="none" aria-label="Finpath monochrome white symbol">
+            <circle cx="12" cy="37" r="3.4" fill="#F5F7FA"></circle>
+            <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="#F5F7FA" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="#F5F7FA" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+
+</body></html>

@@ -1,4 +1,4 @@
-import { formatMoney } from "../../lib/format";
+import { formatMoney, formatPercent } from "../../lib/format";
 
 interface TooltipPayloadItem {
   name?: string | number;
@@ -13,12 +13,14 @@ export function ChartTooltip({
   label,
   labelFormatter,
   showBasis = false,
+  total,
 }: {
   active?: boolean;
   payload?: TooltipPayloadItem[];
   label?: string | number;
   labelFormatter?: (label: string) => string;
   showBasis?: boolean;
+  total?: number;
 }) {
   if (!active || !payload || payload.length === 0) return null;
 
@@ -43,9 +45,12 @@ export function ChartTooltip({
               style={{ background: entry.color ?? "var(--primary)" }}
             />
             <span className="ui-chart-tooltip-name">{String(entry.name ?? "Value")}</span>
-            <strong className="ui-currency">
-              {formatMoney(Number(entry.value ?? 0))}
-            </strong>
+            {total !== undefined && total > 0 && (
+              <span className="ui-chart-tooltip-share">
+                {formatPercent((Number(entry.value ?? 0) / total) * 100)}
+              </span>
+            )}
+            <strong className="ui-currency">{formatMoney(Number(entry.value ?? 0))}</strong>
           </li>
         ))}
       </ul>

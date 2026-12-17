@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileBarChart } from "lucide-react";
+import { Download, FileBarChart, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -7,6 +7,7 @@ import { api } from "../api";
 import { CashFlowChart } from "../components/charts/cash-flow-chart";
 import { AllocationDonut } from "../components/charts/donut-charts";
 import { ChartCard } from "../components/shared/chart-card";
+import { MetricCard } from "../components/shared/metric-card";
 import { PageHeader } from "../components/shared/page-header";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -99,27 +100,34 @@ export default function ReportsPage() {
         <LoadingState label="Building report" rows={3} />
       ) : (
         <>
-          <section className="stat-grid stat-grid-4" aria-label="Window summary">
-            <article className="stat-card">
-              <span>Income · 12 months</span>
-              <span className="money">{formatMoney(totalIncome)}</span>
-              <small>Transfers excluded</small>
-            </article>
-            <article className="stat-card">
-              <span>Expenses · 12 months</span>
-              <span className="money">{formatMoney(totalExpenses)}</span>
-              <small>Transfers excluded</small>
-            </article>
-            <article className="stat-card">
-              <span>Average savings rate</span>
-              <strong>{savingsRate === null ? "—" : formatPercent(savingsRate)}</strong>
-              <small>Net of spending, not returns</small>
-            </article>
-            <article className="stat-card">
-              <span>Best month</span>
-              <strong>{bestMonth ? formatMonth(bestMonth.month) : "—"}</strong>
-              <small>{bestMonth ? formatMoney(bestMonth.net) : "No data"}</small>
-            </article>
+          <section className="ui-metric-grid" aria-label="Window summary">
+            <MetricCard
+              label="Income · 12 months"
+              value={formatMoney(totalIncome)}
+              hint="Transfers excluded"
+              icon={TrendingUp}
+              tone="positive"
+            />
+            <MetricCard
+              label="Expenses · 12 months"
+              value={formatMoney(totalExpenses)}
+              hint="Transfers excluded"
+              icon={TrendingDown}
+              tone="negative"
+            />
+            <MetricCard
+              label="Average savings rate"
+              value={savingsRate === null ? "—" : formatPercent(savingsRate)}
+              hint="Net of spending, not returns"
+              icon={Wallet}
+            />
+            <MetricCard
+              label="Best month"
+              value={bestMonth ? formatMonth(bestMonth.month) : "—"}
+              hint={bestMonth ? formatMoney(bestMonth.net) : "No data"}
+              icon={FileBarChart}
+              tone="positive"
+            />
           </section>
 
           <Tabs defaultValue="cash-flow">

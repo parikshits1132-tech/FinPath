@@ -1,110 +1,296 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 /* ==========================================================================
-   FinPath Arctic Blue Design Tokens
-   Official Identity: Deep Navy #101B35, Primary Blue #254B91,
-   Accent Blue #4D8DF7, Soft Blue #DCEAFF, Background #F5F8FF, Surface #FFFFFF
+   FinPath Design Tokens — CSS variables
+   Extracted exactly from the Stitch-generated HTML prototypes.
+   Light mode is the default; dark mode is applied via the `dark` class on <html>.
    ========================================================================== */
 
 :root {
-  color-scheme: light;
+  /* ── Brand / surfaces ── */
+  --canvas-backdrop: #EEF2F6;
+  --shell-surface: #F6F8FB;
+  --accent-blue: #2F6BFF;
+  --accent-cyan: #27D3E6;
+  --accent-lime: #7BE35A;
+  --accent-green: #22C55E;
+  --accent-pink: #FF4D8D;
+  --accent-orange: #FF9F43;
 
-  /* Brand & surface tokens */
-  --navy: #101b35;
-  --navy-soft: #17274a;
-  --primary: #254b91;
-  --primary-dark: #1b3870;
-  --primary-soft: #dceaff;
-  --primary-contrast: #ffffff;
-  --accent: #4d8df7;
-  --accent-soft: #eaf2ff;
+  /* ── Chart semantics ── */
+  --chart-income: #15803D;
+  --chart-income-soft: #86EFAC;
+  --chart-expense: #DC2626;
+  --chart-expense-soft: #FCA5A5;
+  --chart-primary: #1F54E0;
+  --chart-savings: #BE185D;
+  --chart-neutral: #526174;
+  --chart-inactive: #CBD5E1;
+  --chart-warning: #B45309;
+  --chart-axis: #626875;
+  --chart-dot: rgba(15, 23, 42, 0.3);
 
-  --bg: #f5f8ff;
-  --bg-elevated: #ecf2fe;
-  --surface: #ffffff;
-  --surface-muted: #f8faff;
-  --surface-strong: #edf3fd;
+  /* ── Light semantic tokens ── */
+  --light-success: #15803D;
+  --light-on-success: #FFFFFF;
+  --light-success-container: #DCFCE7;
+  --light-on-success-container: #166534;
+  --light-warning: #C2410C;
+  --light-on-warning: #FFFFFF;
+  --light-warning-container: #FFEDD5;
+  --light-on-warning-container: #9A3412;
+  --light-tooltip-surface: #0B0F1A;
+  --light-on-tooltip: #F5F7FA;
+  --light-tooltip-highlight: #7BE35A;
+  --light-primary: #1F54E0;
+  --light-on-primary: #FFFFFF;
+  --light-primary-container: #2F6BFF;
+  --light-on-primary-container: #060606;
+  --light-secondary: #495C95;
+  --light-on-secondary: #FFFFFF;
+  --light-secondary-container: #E0E7FF;
+  --light-on-secondary-container: #1E3A8A;
+  --light-tertiary: #943700;
+  --light-on-tertiary: #FFFFFF;
+  --light-tertiary-container: #FFEDD5;
+  --light-on-tertiary-container: #7C2D12;
+  --light-error: #DC2626;
+  --light-on-error: #FFFFFF;
+  --light-error-container: #FEE2E2;
+  --light-on-error-container: #991B1B;
+  --light-background: #EEF2F6;
+  --light-on-background: #0B0F1A;
+  --light-surface: #F6F8FB;
+  --light-surface-dim: #E2E8F0;
+  --light-surface-bright: #FFFFFF;
+  --light-surface-container-lowest: #FFFFFF;
+  --light-surface-container-low: #F8FAFC;
+  --light-surface-container: #F1F5F9;
+  --light-surface-container-high: #E6ECF4;
+  --light-surface-container-highest: #DCE3EE;
+  --light-on-surface: #0B0F1A;
+  --light-surface-variant: #E5E7EB;
+  --light-on-surface-variant: #626875;
+  --light-outline: #9CA3AF;
+  --light-outline-variant: #E2E8F0;
+  --light-inverse-surface: #0B0F1A;
+  --light-inverse-on-surface: #F5F7FA;
+  --light-inverse-primary: #93C5FD;
+  --light-shadow: #101828;
+  --light-scrim: #0B0F1A;
 
-  /* Borders & ink */
-  --border: #dce4f2;
-  --border-strong: #c5d3ea;
-  --text: #101b35;
-  --muted: #5b6b88;
-  --muted-strong: #3c4c6b;
+  /* ── Dark semantic tokens ── */
+  --dark-primary: #60A5FA;
+  --dark-on-primary: #070A12;
+  --dark-primary-container: #2F6BFF;
+  --dark-on-primary-container: #060606;
+  --dark-secondary: #93C5FD;
+  --dark-on-secondary: #0B0F1A;
+  --dark-secondary-container: #1E293B;
+  --dark-on-secondary-container: #E2E8F0;
+  --dark-tertiary: #FFB596;
+  --dark-on-tertiary: #431407;
+  --dark-tertiary-container: #9A3412;
+  --dark-on-tertiary-container: #FFEDD5;
+  --dark-error: #FCA5A5;
+  --dark-on-error: #450A0A;
+  --dark-error-container: #7F1D1D;
+  --dark-on-error-container: #FEE2E2;
+  --dark-background: #070A12;
+  --dark-on-background: #F5F7FA;
+  --dark-surface: #0D111C;
+  --dark-surface-dim: #070A12;
+  --dark-surface-bright: #1E2436;
+  --dark-surface-container-lowest: #111624;
+  --dark-surface-container-low: #151B2B;
+  --dark-surface-container: #1A2235;
+  --dark-surface-container-high: #222C42;
+  --dark-surface-container-highest: #2A3650;
+  --dark-on-surface: #F5F7FA;
+  --dark-surface-variant: #263044;
+  --dark-on-surface-variant: #A8B3C7;
+  --dark-outline: #64748B;
+  --dark-outline-variant: #263044;
+  --dark-inverse-surface: #F5F7FA;
+  --dark-inverse-on-surface: #0B0F1A;
+  --dark-inverse-primary: #2F6BFF;
+  --dark-shadow: #000000;
+  --dark-scrim: #000000;
 
-  /* Financial semantics (always paired with icons/labels, never color alone) */
-  --success: #059669;
-  --success-soft: #e6f7f0;
-  --danger: #dc2626;
-  --danger-soft: #fdecec;
-  --warning: #d97706;
-  --warning-soft: #fef3dc;
-  --info: #2563eb;
-  --info-soft: #e8f0fe;
-  --ai: #6366f1;
-  --ai-soft: #eef0ff;
-  --ai-border: #c7d2fe;
+  /* ── Active (computed) tokens — light mode default ── */
+  --canvas: var(--canvas-backdrop);
+  --surface: var(--shell-surface);
+  --background: var(--light-background);
+  --on-background: var(--light-on-background);
+  --surface-container-lowest: var(--light-surface-container-lowest);
+  --surface-container-low: var(--light-surface-container-low);
+  --surface-container: var(--light-surface-container);
+  --surface-container-high: var(--light-surface-container-high);
+  --surface-container-highest: var(--light-surface-container-highest);
+  --surface-variant: var(--light-surface-variant);
+  --on-surface: var(--light-on-surface);
+  --on-surface-variant: var(--light-on-surface-variant);
+  --outline: var(--light-outline);
+  --outline-variant: var(--light-outline-variant);
+  --inverse-surface: var(--light-inverse-surface);
+  --inverse-on-surface: var(--light-inverse-on-surface);
+  --inverse-primary: var(--light-inverse-primary);
+  --shadow: var(--light-shadow);
+  --scrim: var(--light-scrim);
+  --primary: var(--light-primary);
+  --on-primary: var(--light-on-primary);
+  --primary-container: var(--light-primary-container);
+  --on-primary-container: var(--light-on-primary-container);
+  --secondary: var(--light-secondary);
+  --on-secondary: var(--light-on-secondary);
+  --secondary-container: var(--light-secondary-container);
+  --on-secondary-container: var(--light-on-secondary-container);
+  --tertiary: var(--light-tertiary);
+  --on-tertiary: var(--light-on-tertiary);
+  --tertiary-container: var(--light-tertiary-container);
+  --on-tertiary-container: var(--light-on-tertiary-container);
+  --error: var(--light-error);
+  --on-error: var(--light-on-error);
+  --error-container: var(--light-error-container);
+  --on-error-container: var(--light-on-error-container);
+  --success: var(--light-success);
+  --on-success: var(--light-on-success);
+  --success-container: var(--light-success-container);
+  --on-success-container: var(--light-on-success-container);
+  --warning: var(--light-warning);
+  --on-warning: var(--light-on-warning);
+  --warning-container: var(--light-warning-container);
+  --on-warning-container: var(--light-on-warning-container);
+  --tooltip-surface: var(--light-tooltip-surface);
+  --on-tooltip: var(--light-on-tooltip);
+  --tooltip-highlight: var(--light-tooltip-highlight);
 
-  --credit: #059669;
-  --debit: #dc2626;
-
-  /* Liquid Glass material tokens (selective floating layers only) */
-  --glass-bg: rgba(255, 255, 255, 0.78);
-  --glass-bg-tinted: rgba(245, 248, 255, 0.84);
-  --glass-bg-fallback: rgba(255, 255, 255, 0.97);
-  --glass-border: rgba(255, 255, 255, 0.68);
-  --glass-border-outer: rgba(37, 75, 145, 0.14);
-  --glass-blur: blur(18px) saturate(145%);
-  --glass-shadow:
-    0 12px 34px rgba(16, 27, 53, 0.11),
-    0 2px 6px rgba(16, 27, 53, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
-
-  /* Elevation */
-  --shadow-sm: 0 1px 2px rgba(16, 27, 53, 0.05);
-  --shadow: 0 1px 2px rgba(16, 27, 53, 0.04), 0 10px 28px rgba(16, 27, 53, 0.06);
-  --shadow-hover: 0 4px 12px rgba(16, 27, 53, 0.06), 0 16px 36px rgba(37, 75, 145, 0.1);
-  --shadow-lg: 0 24px 56px rgba(16, 27, 53, 0.2);
-
-  /* Radii & layout */
-  --radius-sm: 9px;
-  --radius: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
-  --sidebar-width: 268px;
-  --sidebar-collapsed: 84px;
-  --header-height: 70px;
-
-  /* Typography */
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* ── Typography ── */
   --font-display: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-label: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Spline Sans Mono", "SF Mono", ui-monospace, monospace;
 
-  /* Motion timing */
-  --dur-fast: 140ms;
-  --dur-standard: 220ms;
-  --dur-panel: 280ms;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* ── Radii ── */
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-full: 9999px;
 
-  /* Focus ring */
-  --focus-ring: 0 0 0 3px rgba(77, 141, 247, 0.32);
+  /* ── Spacing ── */
+  --gutter-xs: 4px;
+  --gutter-sm: 8px;
+  --gutter-md: 12px;
+  --gutter-lg: 16px;
+  --gutter-xl: 20px;
+  --card-pad: 24px;
+  --shell-pad: 32px;
+  --target-min: 44px;
+
+  /* ── Motion ── */
+  --dur-card-hover: 240ms;
+  --dur-control-tap: 180ms;
+  --dur-tooltip-enter: 160ms;
+  --ease-stitch: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ── Font sizes ── */
+  --text-display-xl: 64px;
+  --text-display-xl-mobile: 44px;
+  --text-display-lg: 48px;
+  --text-display-lg-mobile: 32px;
+  --text-display-md: 40px;
+  --text-display-md-mobile: 28px;
+  --text-headline-md: 20px;
+  --text-title-md: 15px;
+  --text-body-md: 15px;
+  --text-label-md: 13px;
+  --text-label-sm: 12px;
+  --text-caption-xs: 11px;
+  --text-mono-sm: 12px;
 }
 
-/* Liquid Glass primitive (only for floating menus, popovers, overlays & toolbars) */
-.glass-surface {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+/* ── Dark theme override ── */
+.dark {
+  --chart-income: #4ADE80;
+  --chart-income-soft: #166534;
+  --chart-expense: #FB7185;
+  --chart-expense-soft: #881337;
+  --chart-primary: #60A5FA;
+  --chart-savings: #FF75A8;
+  --chart-neutral: #CBD5E1;
+  --chart-inactive: #475569;
+  --chart-warning: #FBBF24;
+  --chart-axis: #A5B4C7;
+  --chart-dot: rgba(226, 232, 240, 0.36);
+
+  --canvas: var(--dark-background);
+  --surface: var(--dark-surface);
+  --background: var(--dark-background);
+  --on-background: var(--dark-on-background);
+  --surface-container-lowest: var(--dark-surface-container-lowest);
+  --surface-container-low: var(--dark-surface-container-low);
+  --surface-container: var(--dark-surface-container);
+  --surface-container-high: var(--dark-surface-container-high);
+  --surface-container-highest: var(--dark-surface-container-highest);
+  --surface-variant: var(--dark-surface-variant);
+  --on-surface: var(--dark-on-surface);
+  --on-surface-variant: var(--dark-on-surface-variant);
+  --outline: var(--dark-outline);
+  --outline-variant: var(--dark-outline-variant);
+  --inverse-surface: var(--dark-inverse-surface);
+  --inverse-on-surface: var(--dark-inverse-on-surface);
+  --inverse-primary: var(--dark-inverse-primary);
+  --shadow: var(--dark-shadow);
+  --scrim: var(--dark-scrim);
+  --primary: var(--dark-primary);
+  --on-primary: var(--dark-on-primary);
+  --primary-container: var(--dark-primary-container);
+  --on-primary-container: var(--dark-on-primary-container);
+  --secondary: var(--dark-secondary);
+  --on-secondary: var(--dark-on-secondary);
+  --secondary-container: var(--dark-secondary-container);
+  --on-secondary-container: var(--dark-on-secondary-container);
+  --tertiary: var(--dark-tertiary);
+  --on-tertiary: var(--dark-on-tertiary);
+  --tertiary-container: var(--dark-tertiary-container);
+  --on-tertiary-container: var(--dark-on-tertiary-container);
+  --error: var(--dark-error);
+  --on-error: var(--dark-on-error);
+  --error-container: var(--dark-error-container);
+  --on-error-container: var(--dark-on-error-container);
+  --success: var(--light-success);
+  --on-success: var(--light-on-success);
+  --success-container: var(--light-success-container);
+  --on-success-container: var(--light-on-success-container);
+  --warning: var(--light-warning);
+  --on-warning: var(--light-on-warning);
+  --warning-container: var(--light-warning-container);
+  --on-warning-container: var(--light-on-warning-container);
+  --tooltip-surface: var(--light-tooltip-surface);
+  --on-tooltip: var(--light-on-tooltip);
+  --tooltip-highlight: var(--light-tooltip-highlight);
+
+  --text-display-xl: 64px;
+  --text-display-xl-mobile: 44px;
+  --text-display-lg: 48px;
+  --text-display-lg-mobile: 32px;
+  --text-display-md: 40px;
+  --text-display-md-mobile: 28px;
+  --text-headline-md: 20px;
+  --text-title-md: 15px;
+  --text-body-md: 15px;
+  --text-label-md: 13px;
+  --text-label-sm: 12px;
+  --text-caption-xs: 11px;
+  --text-mono-sm: 12px;
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass-surface {
-    background: var(--glass-bg-fallback);
-    border-color: var(--border);
-  }
-}
-
+/* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -114,4 +300,67 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ==========================================================================
+   Legacy component aliases — map ui.css component variables onto the
+   FinPath token set so Dialog/Popover/Command palette/chart components stay
+   consistent in light and dark modes.
+   ========================================================================== */
+:root {
+  --font-sans: var(--font-body);
+  --text: var(--on-surface);
+  --muted: var(--on-surface-variant);
+  --border: var(--outline-variant);
+  --border-strong: var(--outline);
+  --shell: var(--surface);
+  --shell-max-width: 1360px;
+  --header-height: 64px;
+  --dur-fast: 160ms;
+  --dur-standard: 240ms;
+  --ease: var(--ease-stitch);
+  --focus-ring: 0 0 0 4px rgba(47, 107, 255, 0.22);
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-shadow: 0 24px 60px rgba(16, 24, 40, 0.12);
+  --glass-blur: blur(28px) saturate(160%);
+  --primary-soft: rgba(31, 84, 224, 0.1);
+  --primary-dark: #153bb0;
+  --primary-contrast: #ffffff;
+  --info: var(--accent-blue);
+  --info-soft: rgba(47, 107, 255, 0.12);
+  --ai: var(--accent-blue);
+  --ai-soft: rgba(47, 107, 255, 0.12);
+  --credit: var(--success);
+  --debit: var(--error);
+  --accent-green-soft: rgba(34, 197, 94, 0.12);
+  --accent-pink-soft: rgba(255, 77, 141, 0.12);
+  --shadow-sm: 0 4px 20px -4px rgba(16, 24, 40, 0.06);
+  --shadow-lg: 0 12px 40px rgba(16, 24, 40, 0.1);
+  --shadow-hover: 0 18px 50px rgba(16, 24, 40, 0.14);
+}
+
+.dark {
+  --text: var(--dark-on-surface);
+  --muted: var(--dark-on-surface-variant);
+  --border: var(--dark-outline-variant);
+  --border-strong: var(--dark-outline);
+  --focus-ring: 0 0 0 4px rgba(96, 165, 250, 0.28);
+  --glass-bg: rgba(17, 22, 36, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  --primary-soft: rgba(96, 165, 250, 0.16);
+  --primary-dark: #2f6bff;
+  --primary-contrast: #070a12;
+  --info: var(--dark-primary);
+  --info-soft: rgba(96, 165, 250, 0.16);
+  --ai: var(--dark-primary);
+  --ai-soft: rgba(96, 165, 250, 0.16);
+  --credit: var(--light-success);
+  --debit: var(--dark-error);
+  --accent-green-soft: rgba(123, 227, 90, 0.14);
+  --accent-pink-soft: rgba(255, 77, 141, 0.18);
+  --shadow-sm: 0 4px 20px -4px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.5);
+  --shadow-hover: 0 18px 50px rgba(0, 0, 0, 0.55);
 }

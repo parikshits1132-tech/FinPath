@@ -37,7 +37,14 @@ import { Input, Select } from "../components/ui/input";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/states";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { formatDate, formatMoney, formatPercent } from "../lib/format";
-import type { Allocation, Asset, AssetClass, Liability, LiabilityType } from "../types";
+import type {
+  Allocation,
+  AllocationSlice,
+  Asset,
+  AssetClass,
+  Liability,
+  LiabilityType,
+} from "../types";
 
 const assetClasses: { value: AssetClass; label: string }[] = [
   { value: "cash", label: "Cash" },
@@ -125,6 +132,20 @@ const emptyLiability: LiabilityForm = {
   as_of_date: today(),
   secured_asset_id: "",
 };
+
+function toSlices(
+  groups: { label: string; amount: number }[],
+  total: number,
+): AllocationSlice[] {
+  return groups
+    .filter((group) => group.amount > 0)
+    .sort((a, b) => b.amount - a.amount)
+    .map((group) => ({
+      label: group.label,
+      amount: group.amount.toFixed(4),
+      percent: total > 0 ? (group.amount / total) * 100 : 0,
+    }));
+}
 
 export default function PortfolioPage() {
   const queryClient = useQueryClient();

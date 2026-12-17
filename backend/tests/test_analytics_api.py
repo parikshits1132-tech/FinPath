@@ -184,3 +184,110 @@ async def test_analytics_rejects_mid_month_and_isolates_users(client: AsyncClien
     assert intruder.status_code == 200
     assert intruder.json()["total_assets"] == "0.0000"
     assert intruder.json()["net_worth"] == "0.0000"
+
+
+async def test_cash_flow_series_yearly_granularity_and_totals(client: AsyncClient) -> None:
+    """Yearly points are aggregated server-side with roll-up totals."""
+    user_id, headers = await register_and_login(client, "yearly@example.com")
+    account = await create_account(client, headers)
+    account_id = UUID(str(account["id"]))
+    salary_id = await category_id_by_name(client, headers, "Salary")
+
+    await add_transaction(
+        user_id,
+        account_id,
+        direction="credit",
+        amount="90000.0000",
+        transaction_date=date(2026, 2, 2),
+        description="SALARY FEBRUARY",
+        category_id=salary_id,
+    )
+    await add_transaction(
+        user_id,
+        account_id,
+        direction="credit",
+        amount="95000.0000",
+        transaction_date=date(2026, 11, 2),
+        description="SALARY NOVEMBER",
+        category_id=salary_id,
+    )
+
+    response = await client.get(
+        "/api/v1/dashboard/cash-flow",
+        headers=headers,
+        params={"months": 12, "end_month": "2026-12-01", "granularity": "year"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    points = body["points"]
+    assert [point["month"] for point in points] == ["2026-01-01"]
+    year = points[0]
+    assert year["income"] == "185000.0000"
+    assert year["expenses"] == "0.0000"
+    assert body["total_income"] == "185000.0000"
+    assert body["total_expenses"] == "0.0000"
+    assert body["total_net"] == "185000.0000"
+    assert body["savings_rate"] == 100.0
+
+
+async def test_dashboard_budgets_and_goals_include_totals(client: AsyncClient) -> None:
+    """Dashboard budget and goal endpoints expose pre-computed totals."""
+    user_id, headers = await register_and_login(client, "totals@example.com")
+    account = await create_account(client, headers)
+    account_id = UUID(str(account["id"]))
+    groceries_id = await category_id_by_name(client, headers, "Groceries")
+
+    await add_transaction(
+        user_id,
+        account_id,
+        direction="debit",
+        amount="4000.0000",
+        transaction_date=date(2026, 11, 10),
+        description="GROCERIES NOVEMBER",
+        category_id=groceries_id,
+    )
+
+    # Budget for November.
+    await client.post(
+        "/api/v1/budgets",
+        headers=headers,
+        json={
+            "category_id": str(groceries_id),
+            "period_month": "2026-11-01",
+            "limit_amount": "5000.0000",
+        },
+    )
+
+    resp = await client.get(
+        "/api/v1/dashboard/budgets?month=2026-11-01", headers=headers
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["total_limit"] == "5000.0000"
+    assert body["total_spent"] == "4000.0000"
+    assert body["total_remaining"] == "1000.0000"
+    assert body["utilisation_percent"] == 80.0
+    assert body["over_budget_count"] == 0
+
+    goal = await client.post(
+        "/api/v1/goals",
+        headers=headers,
+        json={
+            "name": "Vacation",
+            "goal_type": "savings",
+            "target_amount": "100000.0000",
+            "current_amount": "25000.0000",
+            "monthly_contribution": "5000.0000",
+            "target_date": "2027-12-01",
+        },
+    )
+    assert goal.status_code == 201, goal.text
+
+    resp = await client.get("/api/v1/dashboard/goals", headers=headers)
+    assert resp.status_code == 200, resp.text
+    gbody = resp.json()
+    assert gbody["active_goals"] == 1
+    assert gbody["total_target"] == "100000.0000"
+    assert gbody["total_current"] == "25000.0000"
+    assert gbody["overall_progress_percent"] == 25.0
+    assert len(gbody["goals"]) == 1

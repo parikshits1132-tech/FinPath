@@ -155,6 +155,21 @@ async def test_store_invalid_does_not_replace_valid() -> None:
         assert len(rows.fetchall()) == 1
 
 
+async def test_store_stale_new_symbol_persists_as_stale() -> None:
+    """A stale-but-valid quote for a new symbol is stored (not rejected) so
+    holdings show latest-available data with a freshness warning."""
+    old = datetime.now(UTC) - timedelta(days=2)
+    async with open_rls_session(None) as session:
+        svc = MarketDataService(session)
+        stored = await svc.store_price(_quote(symbol="STALE1", price="250.00", ts=old))
+        assert stored is not None
+        assert stored.price == Decimal("250.00")
+        assert stored.data_status == "stale"
+        fetched = await svc.price_repo.get_latest_price("STALE1", "equity")
+        assert fetched is not None
+        assert fetched.data_status == "stale"
+
+
 # --------------------------- historical service ---------------------------- #
 class _FakeHistoryProvider:
     def __init__(self, quotes: list[MarketDataQuote]) -> None:

@@ -1,0 +1,594 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finpath — Sign in</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas-backdrop': '#EEF2F6',
+        'shell-surface': '#F6F8FB',
+        'accent-blue': '#2F6BFF',
+        'accent-cyan': '#27D3E6',
+        'accent-lime': '#7BE35A',
+        'accent-green': '#22C55E',
+        'accent-pink': '#FF4D8D',
+        'accent-orange': '#FF9F43',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#166534',
+        'warning': '#C2410C',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEDD5',
+        'on-warning-container': '#9A3412',
+        'tooltip-surface': '#0B0F1A',
+        'on-tooltip': '#F5F7FA',
+        'tooltip-highlight': '#7BE35A',
+        'light-primary': '#1F54E0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2F6BFF',
+        'light-on-primary-container': '#060606',
+        'light-secondary': '#495C95',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E0E7FF',
+        'light-on-secondary-container': '#1E3A8A',
+        'light-tertiary': '#943700',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFEDD5',
+        'light-on-tertiary-container': '#7C2D12',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+        'light-background': '#EEF2F6',
+        'light-on-background': '#0B0F1A',
+        'light-surface': '#F6F8FB',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8FAFC',
+        'light-surface-container': '#F1F5F9',
+        'light-surface-container-high': '#E6ECF4',
+        'light-surface-container-highest': '#DCE3EE',
+        'light-on-surface': '#0B0F1A',
+        'light-surface-variant': '#E5E7EB',
+        'light-on-surface-variant': '#626875',
+        'light-outline': '#9CA3AF',
+        'light-outline-variant': '#E2E8F0',
+        'light-inverse-surface': '#0B0F1A',
+        'light-inverse-on-surface': '#F5F7FA',
+        'light-inverse-primary': '#93C5FD',
+        'light-shadow': '#101828',
+        'light-scrim': '#0B0F1A',
+        'dark-primary': '#60A5FA',
+        'dark-on-primary': '#070A12',
+        'dark-primary-container': '#2F6BFF',
+        'dark-on-primary-container': '#060606',
+        'dark-secondary': '#93C5FD',
+        'dark-on-secondary': '#0B0F1A',
+        'dark-secondary-container': '#1E293B',
+        'dark-on-secondary-container': '#E2E8F0',
+        'dark-tertiary': '#FFB596',
+        'dark-on-tertiary': '#431407',
+        'dark-tertiary-container': '#9A3412',
+        'dark-on-tertiary-container': '#FFEDD5',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#070A12',
+        'dark-on-background': '#F5F7FA',
+        'dark-surface': '#0D111C',
+        'dark-surface-dim': '#070A12',
+        'dark-surface-bright': '#1E2436',
+        'dark-surface-container-lowest': '#111624',
+        'dark-surface-container-low': '#151B2B',
+        'dark-surface-container': '#1A2235',
+        'dark-surface-container-high': '#222C42',
+        'dark-surface-container-highest': '#2A3650',
+        'dark-on-surface': '#F5F7FA',
+        'dark-surface-variant': '#263044',
+        'dark-on-surface-variant': '#A8B3C7',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#263044',
+        'dark-inverse-surface': '#F5F7FA',
+        'dark-inverse-on-surface': '#0B0F1A',
+        'dark-inverse-primary': '#2F6BFF',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'card-pad': '24px',
+        'shell-pad': '32px',
+        'target-min': '44px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'caption': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['64px', { lineHeight: '70px', letterSpacing: '-1.28px', fontWeight: '700' }],
+        'display-xl-mobile': ['44px', { lineHeight: '48px', letterSpacing: '-0.88px', fontWeight: '700' }],
+        'display-lg': ['48px', { lineHeight: '53px', letterSpacing: '-0.96px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.64px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.15px', fontWeight: '500' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'caption-xs': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'card-hover': '240ms',
+        'control-tap': '180ms',
+        'tooltip-enter': '160ms',
+      },
+      transitionDelay: {
+        'card-hover': '0ms',
+        'control-tap': '0ms',
+        'tooltip-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'card-hover': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'control-tap': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'tooltip-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @keyframes orbDriftA { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(28px, -22px) scale(1.06); } }
+    @keyframes orbDriftB { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-24px, 22px) scale(0.95); } }
+    @keyframes cardFadeRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes float6s { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
+    @keyframes shakeX { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+    @keyframes lightSweep { 0% { transform: translateX(-140%) skewX(-18deg); } 100% { transform: translateX(240%) skewX(-18deg); } }
+    @keyframes pathTrace { 0% { stroke-dashoffset: 48; } 50% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -48; } }
+    .orb-a { animation: orbDriftA 24s ease-in-out infinite; }
+    .orb-b { animation: orbDriftB 28s ease-in-out infinite; }
+    .card-fade-rise { animation: cardFadeRise 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .float-loop { animation: float6s 6s ease-in-out infinite; }
+    .shake-error { animation: shakeX 360ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .logo-loader-path { stroke-dasharray: 48; animation: pathTrace 1.3s ease-in-out infinite; }
+    .liquid-glass {
+      background: rgba(255, 255, 255, 0.62);
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      border-top: 1px solid rgba(255, 255, 255, 0.78);
+      border-left: 1px solid rgba(255, 255, 255, 0.78);
+      border-right: 1px solid rgba(16, 24, 40, 0.08);
+      border-bottom: 1px solid rgba(16, 24, 40, 0.08);
+      box-shadow: 0 24px 60px rgba(16, 24, 40, 0.09);
+    }
+    .dark .liquid-glass {
+      background: rgba(17, 22, 36, 0.72);
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      border-left: 1px solid rgba(255, 255, 255, 0.16);
+      border-right: 1px solid rgba(0, 0, 0, 0.35);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .glass-dark-preview {
+      background: rgba(11, 15, 26, 0.48);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 24px 48px rgba(7, 10, 18, 0.35);
+    }
+    .btn-gradient-primary {
+      background: linear-gradient(135deg, #153BB0 0%, #1F54E0 60%, #2563EB 100%);
+    }
+    .btn-sweep { transform: translateX(-140%) skewX(-18deg); }
+    button:hover .btn-sweep { animation: lightSweep 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @media (prefers-reduced-motion: reduce) {
+      .orb-a, .orb-b, .card-fade-rise, .float-loop, .shake-error, .logo-loader-path, .btn-sweep { animation: none !important; }
+      * { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased relative overflow-x-hidden transition-colors duration-control-tap" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Offline Banner (State) -->
+  <div id="offline-banner" hidden role="status" class="relative z-30 w-full bg-warning-container text-on-warning-container px-gutter-lg py-gutter-sm flex items-center justify-center gap-gutter-sm border-b border-light-outline-variant">
+    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">wifi_off</span>
+    <span class="font-label text-label-md">You&#39;re offline — sign-in will resume automatically when your connection returns.</span>
+  </div>
+
+  <!-- Top Utility Bar (State Simulator + Dark Mode) -->
+  <div class="relative z-20 max-w-[1360px] mx-auto px-gutter-lg pt-gutter-lg flex flex-wrap items-center justify-between gap-gutter-sm">
+    <div class="flex flex-wrap items-center gap-gutter-xs">
+      <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mr-gutter-xs">State:</span>
+      <button type="button" data-state-btn="default" class="state-pill px-gutter-sm py-gutter-xs rounded-full bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-label text-label-sm">Default</button>
+      <button type="button" data-state-btn="email-error" class="state-pill px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm border border-light-outline-variant dark:border-dark-outline-variant">Email error</button>
+      <button type="button" data-state-btn="wrong-pw" class="state-pill px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm border border-light-outline-variant dark:border-dark-outline-variant">Wrong password</button>
+      <button type="button" data-state-btn="loading" class="state-pill px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm border border-light-outline-variant dark:border-dark-outline-variant">Loading</button>
+      <button type="button" data-state-btn="success" class="state-pill px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm border border-light-outline-variant dark:border-dark-outline-variant">Success</button>
+      <button type="button" data-state-btn="locked" class="state-pill px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm border border-light-outline-variant dark:border-dark-outline-variant">Locked</button>
+      <button type="button" data-state-btn="offline" class="state-pill px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm border border-light-outline-variant dark:border-dark-outline-variant">Offline</button>
+    </div>
+
+    <button type="button" id="theme-toggle" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-target-min h-target-min rounded-full bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors">
+      <span class="material-symbols-outlined text-[19px]" id="theme-icon" aria-hidden="true">dark_mode</span>
+    </button>
+  </div>
+
+  <!-- Floating 32px-Radius Outer Container -->
+  <div class="relative z-10 max-w-[1360px] mx-auto p-gutter-md sm:p-card-pad">
+    <div class="w-full min-h-[820px] bg-light-surface/85 dark:bg-dark-surface/90 backdrop-blur-xl rounded-2xl border border-light-surface-container-lowest/80 dark:border-dark-outline-variant shadow-[0_12px_40px_rgba(16,24,40,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 relative">
+
+      <!-- RIGHT 55% VISUAL PANEL (Becomes short gradient header on Tablet/Mobile via order-1 lg:order-2) -->
+      <section id="visual-panel" class="order-1 lg:order-2 lg:col-span-7 relative overflow-hidden h-44 sm:h-52 lg:h-auto lg:min-h-[820px] flex flex-col justify-between p-card-pad lg:p-shell-pad">
+        <!-- Grainy Mesh Gradient Background -->
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCPEWDccqzK3fNKyQyZVJ9OqdQDmM1qNF16geLZ431IL26AuqLsiZKHvNPfuS2T2vf6lBlIUi2__jtjaPkZTz6FrAu8zTmA3znsbq_yMNwpPOIK1X9uexrAdNY0ml788Wspj7yKXgCeUXsJq6B3iEU0lUj7-JEpF5Bf43a89Q6Ha6IKPsomiBtTlnSa76qq1PvTgr1RGBZNx35_3RljoBFlaXfbx6Gq8JpDXauB9Qb0bhY3PYRj" alt aria-hidden="true" class="absolute inset-0 w-full h-full object-cover">
+        <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-br from-accent-blue/50 via-accent-cyan/25 to-accent-orange/35 mix-blend-multiply"></div>
+        <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-light-scrim/80 via-light-scrim/30 to-light-scrim/25"></div>
+
+        <!-- Mobile/Tablet Short Header Logo -->
+        <div class="relative z-10 flex lg:hidden items-center justify-between">
+          <a href="../finpath-overview/FinpathOverview.html" class="inline-flex items-center gap-gutter-md">
+            <svg width="32" height="32" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <circle cx="12" cy="37" r="3.4" fill="#FFFFFF"></circle>
+              <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span class="font-headline text-headline-md font-semibold tracking-tight text-light-on-primary">finpath</span>
+          </a>
+        </div>
+
+        <!-- Desktop Top Subtle Badge -->
+        <div class="relative z-10 hidden lg:flex items-center justify-between">
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest/15 text-light-on-primary border border-light-surface-container-lowest/25 font-label text-label-sm backdrop-blur-md">
+            <span class="w-2 h-2 rounded-full bg-accent-lime"></span>
+            <span>Live Treasury Telemetry</span>
+          </span>
+        </div>
+
+        <!-- Floating Glass Mini-Dashboard Preview (Desktop only, 6s float loop + parallax) -->
+        <div id="parallax-preview" class="relative z-10 hidden lg:flex items-center justify-center my-auto py-card-pad">
+          <div class="float-loop w-full max-w-[420px] glass-dark-preview rounded-xl p-card-pad flex flex-col gap-gutter-lg text-light-on-primary">
+            <div class="flex items-start justify-between gap-gutter-md">
+              <div>
+                <span class="block font-label text-label-sm text-light-on-primary/75">Settled Liquidity</span>
+                <span class="block font-display text-display-md text-light-on-primary tabular-nums mt-0.5">₹18,42,650</span>
+              </div>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_drop_up</span>
+                <span>14.2%</span>
+              </span>
+            </div>
+
+            <!-- Small Line Chart -->
+            <svg viewBox="0 0 360 92" class="w-full h-[92px] overflow-visible" role="img" aria-label="Liquidity growth trend">
+              <defs>
+                <linearGradient id="previewLineGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#2F6BFF"></stop>
+                  <stop offset="50%" stop-color="#27D3E6"></stop>
+                  <stop offset="100%" stop-color="#7BE35A"></stop>
+                </linearGradient>
+                <linearGradient id="previewAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#27D3E6" stop-opacity="0.32"></stop>
+                  <stop offset="100%" stop-color="#27D3E6" stop-opacity="0"></stop>
+                </linearGradient>
+              </defs>
+              <path d="M 4 74 C 48 70, 72 56, 114 58 C 156 60, 184 36, 226 38 C 268 40, 304 16, 354 12 L 354 88 L 4 88 Z" fill="url(#previewAreaGrad)"></path>
+              <path d="M 4 74 C 48 70, 72 56, 114 58 C 156 60, 184 36, 226 38 C 268 40, 304 16, 354 12" fill="none" stroke="url(#previewLineGrad)" stroke-width="3" stroke-linecap="round"></path>
+              <circle cx="354" cy="12" r="5" fill="#7BE35A" stroke="#0B0F1A" stroke-width="2"></circle>
+            </svg>
+
+            <div class="flex items-center justify-between border-t border-light-on-primary/15 pt-gutter-md font-label text-label-sm text-light-on-primary/80">
+              <span>99.4% auth rate</span>
+              <span class="tabular-nums">1,284 active payouts</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop Bottom Statement & Trust Row -->
+        <div class="relative z-10 hidden lg:flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-display text-display-lg text-light-on-primary">Every rupee has a path.</h2>
+            <p class="font-body text-body-md text-light-on-primary/90 max-w-md">
+              Real-time treasury visibility, smart settlement routing, and instant anomaly alerts in one calm workspace.
+            </p>
+          </div>
+          <div class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-on-primary/85 pt-gutter-xs">
+            <span class="material-symbols-outlined text-[16px] text-accent-lime" aria-hidden="true">lock</span>
+            <span>Bank-grade encryption</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- LEFT 45% LIQUID GLASS LOGIN CARD (Bottom sheet 80% on Tablet/Mobile via order-2 lg:order-1) -->
+      <section class="order-2 lg:order-1 lg:col-span-5 relative flex items-center justify-center p-gutter-lg sm:p-card-pad lg:p-shell-pad -mt-8 lg:mt-0">
+        <!-- Drifting Blurred Color Orbs Behind Glass Card -->
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden">
+          <div class="orb-a absolute top-10 -left-10 w-64 h-64 rounded-full bg-accent-blue/20 blur-3xl"></div>
+          <div class="orb-b absolute bottom-10 -right-8 w-64 h-64 rounded-full bg-accent-cyan/20 blur-3xl"></div>
+          <div class="orb-a absolute top-1/2 left-1/2 w-48 h-48 rounded-full bg-accent-orange/15 blur-3xl"></div>
+        </div>
+
+        <!-- 440px Liquid Glass Card (24px radius, bottom-sheet feel on mobile) -->
+        <div id="login-card" class="card-fade-rise relative z-10 w-full max-w-[440px] min-h-[768px] lg:min-h-0 liquid-glass rounded-xl p-card-pad sm:p-shell-pad flex flex-col justify-center gap-gutter-lg" data-stitch-vh="min-h-[768px]===min-h-[75vh]">
+          <!-- Mobile Sheet Handle -->
+          <div aria-hidden="true" class="lg:hidden w-10 h-1 rounded-full bg-light-outline/50 mx-auto -mt-2 mb-1"></div>
+
+          <!-- 1. Finpath Logo Lockup -->
+          <a href="../finpath-overview/FinpathOverview.html" class="hidden lg:inline-flex items-center gap-gutter-md self-start min-h-target-min">
+            <svg width="32" height="32" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="finpathGradSplit" x1="8" y1="40" x2="40" y2="8" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#2F6BFF"></stop>
+                  <stop offset="52%" stop-color="#27D3E6"></stop>
+                  <stop offset="100%" stop-color="#7BE35A"></stop>
+                </linearGradient>
+              </defs>
+              <circle cx="12" cy="37" r="3.4" fill="#2F6BFF"></circle>
+              <path d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="url(#finpathGradSplit)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M19 16 C22 12, 27 11, 35 11 L28 11 M35 11 L35 18" stroke="url(#finpathGradSplit)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span class="font-headline text-headline-md font-semibold tracking-tight text-light-on-surface dark:text-dark-on-surface">finpath</span>
+          </a>
+
+          <!-- 2 & 3. Heading + Subtext -->
+          <div class="flex flex-col gap-gutter-xs">
+            <h1 class="font-display text-display-lg-mobile sm:text-display-md text-light-on-surface dark:text-dark-on-surface font-bold">Welcome back</h1>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Sign in to continue your path.</p>
+          </div>
+
+          <!-- Locked Account Alert (State) -->
+          <div id="locked-alert" hidden role="alert" class="rounded-DEFAULT bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container p-gutter-md flex items-start gap-gutter-sm">
+            <span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0" aria-hidden="true">lock_person</span>
+            <div class="font-label text-label-sm">
+              <strong class="block font-semibold">Account temporarily locked</strong>
+              <span>Too many failed attempts. Reset your password or try again in 15 minutes.</span>
+            </div>
+          </div>
+
+          <!-- Form -->
+          <form id="login-form" class="flex flex-col gap-gutter-md" novalidate>
+            <!-- 4. Floating Label Email Input -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="relative">
+                <input id="login-email" type="email" value="claire.vance@finpath.io" placeholder=" " required class="peer w-full min-h-target-min pt-5 pb-1.5 px-gutter-lg rounded-DEFAULT bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md transition-shadow duration-control-tap focus:outline-none focus:border-accent-blue focus:ring-4 focus:ring-accent-blue/20">
+                <label for="login-email" class="pointer-events-none absolute left-4 top-2 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant transition-all peer-placeholder-shown:top-3.5 peer-placeholder-shown:text-body-md peer-focus:top-2 peer-focus:text-label-sm peer-focus:text-light-primary dark:peer-focus:text-dark-primary">
+                  Work email
+                </label>
+              </div>
+              <p id="email-error" hidden class="font-label text-label-sm text-light-error dark:text-dark-error flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">error</span>
+                <span>That email doesn&#39;t look right</span>
+              </p>
+            </div>
+
+            <!-- 5. Floating Label Password Input with Eye Toggle -->
+            <div class="flex flex-col gap-gutter-xs" id="pw-field-wrap">
+              <div class="relative">
+                <input id="login-password" type="password" value="••••••••••••" placeholder=" " required class="peer w-full min-h-target-min pt-5 pb-1.5 px-gutter-lg pr-11 rounded-DEFAULT bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md transition-shadow duration-control-tap focus:outline-none focus:border-accent-blue focus:ring-4 focus:ring-accent-blue/20">
+                <label for="login-password" class="pointer-events-none absolute left-4 top-2 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant transition-all peer-placeholder-shown:top-3.5 peer-placeholder-shown:text-body-md peer-focus:top-2 peer-focus:text-label-sm peer-focus:text-light-primary dark:peer-focus:text-dark-primary">
+                  Password
+                </label>
+                <button type="button" id="toggle-pw" aria-label="Show password" class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 inline-flex items-center justify-center rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface">
+                  <span class="material-symbols-outlined text-[19px]" id="pw-eye" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+              <p id="pw-error" hidden class="font-label text-label-sm text-light-error dark:text-dark-error flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">error</span>
+                <span>Incorrect password. Please try again.</span>
+              </p>
+            </div>
+
+            <!-- 6. Remember me + Forgot password? -->
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <label class="inline-flex items-center gap-gutter-sm cursor-pointer min-h-target-min">
+                <input type="checkbox" checked class="w-4 h-4 rounded text-accent-blue border-light-outline-variant dark:border-dark-outline-variant focus:ring-accent-blue">
+                <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Remember me</span>
+              </label>
+              <a href="../finpath-forgot-password/FinpathForgotPassword.html" class="font-label text-label-md text-light-primary dark:text-dark-primary hover:underline">Forgot password?</a>
+            </div>
+
+            <!-- 7. Full-width Primary Gradient Button ("Sign in" / Logo Path Loader / Checkmark Morph) -->
+            <button type="submit" id="login-submit" class="relative overflow-hidden w-full min-h-target-min px-gutter-xl py-gutter-md rounded-DEFAULT btn-gradient-primary text-light-on-primary font-label text-label-md font-semibold shadow-[0_10px_24px_-6px_rgba(31,84,224,0.45)] transition-all duration-control-tap ease-control-tap hover:-translate-y-0.5 active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-blue">
+              <span aria-hidden="true" class="btn-sweep pointer-events-none absolute inset-y-0 w-1/3 bg-white/25 blur-sm"></span>
+              <!-- Default label -->
+              <span id="btn-state-default" class="relative z-10 inline-flex items-center justify-center gap-gutter-sm">
+                <span>Sign in</span>
+              </span>
+              <!-- Loading state: Finpath S-curve path loader -->
+              <span id="btn-state-loading" hidden class="relative z-10 inline-flex items-center justify-center gap-gutter-sm">
+                <svg width="20" height="20" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path class="logo-loader-path" d="M12 37 C12 24, 21 24, 24 24 C28 24, 35 21, 35 11" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"></path>
+                </svg>
+                <span>Signing in...</span>
+              </span>
+              <!-- Success state: Checkmark morph -->
+              <span id="btn-state-success" hidden class="relative z-10 inline-flex items-center justify-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[19px]" aria-hidden="true">check_circle</span>
+                <span>Verified — redirecting</span>
+              </span>
+            </button>
+
+            <!-- Mobile Biometric Login Button -->
+            <button type="button" id="biometric-btn" class="lg:hidden w-full min-h-target-min px-gutter-lg rounded-DEFAULT bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center justify-center gap-gutter-sm font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+              <span class="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary" aria-hidden="true">fingerprint</span>
+              <span>Sign in with Biometrics</span>
+            </button>
+          </form>
+
+          <!-- 8. Divider -->
+          <div class="flex items-center gap-gutter-md">
+            <div class="h-px flex-1 bg-light-outline-variant dark:bg-dark-outline-variant"></div>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">or continue with</span>
+            <div class="h-px flex-1 bg-light-outline-variant dark:bg-dark-outline-variant"></div>
+          </div>
+
+          <!-- 9. Two Glass Buttons for Google and Apple -->
+          <div class="grid grid-cols-2 gap-gutter-md">
+            <button type="button" class="inline-flex items-center justify-center gap-gutter-sm min-h-target-min px-gutter-md rounded-DEFAULT bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:-translate-y-0.5 transition-all duration-control-tap">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"></path>
+                <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.3 7.3 24 12 24z"></path>
+                <path fill="#FBBC05" d="M5.3 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.3C.5 8.3 0 10.1 0 12s.5 3.7 1.3 5.3l4-3.1z"></path>
+                <path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.7l4 3.1c.9-2.9 3.6-5 6.7-5z"></path>
+              </svg>
+              <span>Google</span>
+            </button>
+            <button type="button" class="inline-flex items-center justify-center gap-gutter-sm min-h-target-min px-gutter-md rounded-DEFAULT bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:-translate-y-0.5 transition-all duration-control-tap">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M16.37 1.97c0 1.14-.42 2.2-1.15 2.98-.77.82-1.92 1.3-3.03 1.22-.08-1.1.4-2.22 1.14-2.98.76-.8 1.98-1.31 3.04-1.22zM20.38 17.56c-.45 1.04-.66 1.5-1.24 2.41-.81 1.27-1.95 2.85-3.36 2.86-1.26.01-1.58-.82-3.29-.81-1.7.01-2.06.83-3.32.81-1.41-.01-2.49-1.44-3.3-2.7-2.26-3.53-2.5-7.67-1.1-9.87.99-1.56 2.55-2.48 4.02-2.48 1.5 0 2.44.83 3.68.83 1.2 0 1.93-.83 3.67-.83 1.31 0 2.69.72 3.68 1.96-3.24 1.78-2.71 6.41.56 7.72z"></path>
+              </svg>
+              <span>Apple</span>
+            </button>
+          </div>
+
+          <!-- 10. Footer -->
+          <p class="text-center font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            New to Finpath?
+            <a href="../finpath-signup/FinpathSignup.html" class="font-semibold text-light-primary dark:text-dark-primary hover:underline">Create account</a>
+          </p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const html = document.documentElement;
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        const isDark = html.classList.toggle('dark');
+        document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+
+      const emailInput = document.getElementById('login-email');
+      const pwInput = document.getElementById('login-password');
+      const togglePw = document.getElementById('toggle-pw');
+      const pwEye = document.getElementById('pw-eye');
+      togglePw.addEventListener('click', () => {
+        const show = pwInput.type === 'password';
+        pwInput.type = show ? 'text' : 'password';
+        pwEye.textContent = show ? 'visibility_off' : 'visibility';
+      });
+
+      // Subtle mouse parallax on desktop preview card
+      const visualPanel = document.getElementById('visual-panel');
+      const previewCard = document.getElementById('parallax-preview');
+      if (visualPanel && previewCard) {
+        visualPanel.addEventListener('mousemove', (e) => {
+          const rect = visualPanel.getBoundingClientRect();
+          const dx = ((e.clientX - rect.left) / rect.width - 0.5) * 14;
+          const dy = ((e.clientY - rect.top) / rect.height - 0.5) * 14;
+          previewCard.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        });
+        visualPanel.addEventListener('mouseleave', () => {
+          previewCard.style.transform = 'translate3d(0, 0, 0)';
+        });
+      }
+
+      // Interactive State Switcher
+      const emailErr = document.getElementById('email-error');
+      const pwErr = document.getElementById('pw-error');
+      const pwWrap = document.getElementById('pw-field-wrap');
+      const lockedAlert = document.getElementById('locked-alert');
+      const offlineBanner = document.getElementById('offline-banner');
+      const btnDef = document.getElementById('btn-state-default');
+      const btnLoad = document.getElementById('btn-state-loading');
+      const btnOk = document.getElementById('btn-state-success');
+      const statePills = document.querySelectorAll('.state-pill');
+
+      function applyState(state) {
+        emailErr.hidden = true;
+        pwErr.hidden = true;
+        lockedAlert.hidden = true;
+        offlineBanner.hidden = true;
+        pwWrap.classList.remove('shake-error');
+        btnDef.hidden = false;
+        btnLoad.hidden = true;
+        btnOk.hidden = true;
+
+        if (state === 'email-error') {
+          emailInput.value = 'claire@finpath';
+          emailErr.hidden = false;
+        } else {
+          emailInput.value = 'claire.vance@finpath.io';
+        }
+        if (state === 'wrong-pw') {
+          pwErr.hidden = false;
+          void pwWrap.offsetWidth;
+          pwWrap.classList.add('shake-error');
+        }
+        if (state === 'loading') {
+          btnDef.hidden = true;
+          btnLoad.hidden = false;
+        }
+        if (state === 'success') {
+          btnDef.hidden = true;
+          btnOk.hidden = false;
+        }
+        if (state === 'locked') {
+          lockedAlert.hidden = false;
+        }
+        if (state === 'offline') {
+          offlineBanner.hidden = false;
+        }
+
+        statePills.forEach(p => {
+          const active = p.getAttribute('data-state-btn') === state;
+          p.classList.toggle('bg-light-inverse-surface', active);
+          p.classList.toggle('dark:bg-dark-inverse-surface', active);
+          p.classList.toggle('text-light-inverse-on-surface', active);
+          p.classList.toggle('dark:text-dark-inverse-on-surface', active);
+        });
+      }
+
+      statePills.forEach(pill => {
+        pill.addEventListener('click', () => applyState(pill.getAttribute('data-state-btn')));
+      });
+
+      document.getElementById('login-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim())) {
+          applyState('email-error');
+          return;
+        }
+        applyState('loading');
+        setTimeout(() => {
+          applyState('success');
+          setTimeout(() => { window.location.href = '../finpath-overview/FinpathOverview.html'; }, 600);
+        }, 900);
+      });
+    })();
+  </script>
+
+
+</body></html>
