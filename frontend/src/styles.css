@@ -6,6 +6,19 @@
   --border: #e1e7e3;
   --text: #17211d;
   --muted: #66756e;
+  --text-primary: var(--text);
+  --text-secondary: #41544c;
+  --text-muted: var(--muted);
+  --text-disabled: #7f988e;
+  --text-on-dark: #e9f2ee;
+  --text-on-dark-muted: #9fb6ad;
+  --text-on-dark-secondary: #c4d4cd;
+  --text-on-dark-highlight: #9ed9cd;
+  --text-on-dark-accent: #2dd4bf;
+  --text-on-accent: #ffffff;
+  --text-info: #3f3f9a;
+  --text-warning: #7a5200;
+  --text-ai: #5b3fa8;
   --primary: #0f766e;
   --primary-dark: #0b5d56;
   --primary-soft: #e3f3f0;
@@ -89,7 +102,7 @@ select {
   gap: 28px;
   padding: 26px 20px;
   background: #0e1f1b;
-  color: #e9f2ee;
+  color: var(--text-on-dark);
 }
 
 .brand {
@@ -105,7 +118,7 @@ select {
   height: 40px;
   border-radius: 12px;
   background: linear-gradient(135deg, #14b8a6, #0f766e);
-  color: #ffffff;
+  color: var(--text-on-accent);
   font-weight: 700;
   font-size: 1.25rem;
 }
@@ -116,7 +129,7 @@ select {
 }
 
 .brand small {
-  color: #9fb6ad;
+  color: var(--text-on-dark-muted);
 }
 
 .brand-large .brand-mark {
@@ -136,13 +149,13 @@ select {
   flex-direction: column;
   padding: 11px 14px;
   border-radius: 10px;
-  color: #c4d4cd;
+  color: var(--text-on-dark-secondary);
   text-decoration: none;
   transition: background 120ms ease, color 120ms ease;
 }
 
 .nav-link small {
-  color: #8ba49a;
+  color: var(--text-on-dark-muted);
 }
 
 .nav-link:hover {
@@ -151,11 +164,11 @@ select {
 
 .nav-link-active {
   background: rgba(20, 184, 166, 0.16);
-  color: #ffffff;
+  color: var(--text-on-accent);
 }
 
 .nav-link-active small {
-  color: #9ed9cd;
+  color: var(--text-on-dark-highlight);
 }
 
 .sidebar-footer {
@@ -179,7 +192,7 @@ select {
   height: 38px;
   border-radius: 50%;
   background: rgba(20, 184, 166, 0.22);
-  color: #c7f0e7;
+  color: var(--text-on-dark-highlight);
   font-weight: 700;
 }
 
@@ -196,7 +209,7 @@ select {
 }
 
 .sidebar-user small {
-  color: #8ba49a;
+  color: var(--text-on-dark-muted);
 }
 
 .content {
@@ -258,7 +271,7 @@ select {
 
 .button-primary {
   background: var(--primary);
-  color: #ffffff;
+  color: var(--text-on-accent);
 }
 
 .button-primary:hover:not(:disabled) {
@@ -277,7 +290,7 @@ select {
 .sidebar .button-ghost {
   border-color: rgba(255, 255, 255, 0.16);
   background: transparent;
-  color: #d7e5df;
+  color: var(--text-on-dark-secondary);
 }
 
 .sidebar .button-ghost:hover:not(:disabled) {
@@ -545,7 +558,7 @@ select {
   padding: 3px 9px;
   border-radius: 999px;
   background: #eef2f0;
-  color: #41544c;
+  color: var(--text-secondary);
   font-size: 0.72rem;
   font-weight: 700;
   white-space: nowrap;
@@ -559,13 +572,13 @@ select {
 
 .badge-credit_card {
   background: #eef0ff;
-  color: #3f3f9a;
+  color: var(--text-info);
 }
 
 .badge-cash,
 .badge-wallet {
   background: #fff4d6;
-  color: #7a5200;
+  color: var(--text-warning);
 }
 
 .badge-success {
@@ -585,7 +598,7 @@ select {
 
 .badge-neutral {
   background: #eef2f0;
-  color: #41544c;
+  color: var(--text-secondary);
 }
 
 /* Tables */
@@ -699,7 +712,7 @@ select {
 .toggle-on {
   border-color: #cdbff5;
   background: #f1edfd;
-  color: #5b3fa8;
+  color: var(--text-ai);
 }
 
 .pagination {
@@ -756,7 +769,7 @@ select {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: #0e1f1b;
-  color: #cfe6dd;
+  color: var(--text-on-dark-secondary);
   font-size: 0.76rem;
 }
 
@@ -837,7 +850,7 @@ select {
   gap: 22px;
   padding: clamp(32px, 6vw, 88px);
   background: radial-gradient(circle at 12% 18%, #163a32, #0e1f1b 58%);
-  color: #eef7f3;
+  color: var(--text-on-dark);
 }
 
 .auth-hero h1 {
@@ -847,7 +860,7 @@ select {
 
 .auth-hero p {
   max-width: 52ch;
-  color: #b7ccc3;
+  color: var(--text-on-dark-muted);
 }
 
 .auth-points {
@@ -856,13 +869,13 @@ select {
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
-  color: #cfe3da;
+  color: var(--text-on-dark-secondary);
 }
 
 .auth-points li::before {
   content: "✓";
   margin-right: 10px;
-  color: #2dd4bf;
+  color: var(--text-on-dark-accent);
   font-weight: 700;
 }
 
@@ -1359,7 +1372,7 @@ select {
 .nav-section-title {
   margin: 0 0 2px;
   padding: 0 14px;
-  color: #7f988e;
+  color: var(--text-disabled);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.12em;

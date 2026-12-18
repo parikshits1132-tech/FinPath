@@ -12,8 +12,10 @@ import { api } from "../api";
 import { TransactionActivityHeatmap } from "../components/charts/transaction-activity-heatmap";
 import { DataTable } from "../components/tables/data-table";
 import { ConfirmationDialog } from "../components/shared/confirmation-dialog";
+import { DateRangeFilter } from "../components/shared/date-range-filter";
 import { PageHeader } from "../components/shared/page-header";
-import { MetricCard } from "../components/shared/metric-card";
+import { TransactionSummaryCard } from "../components/shared/transaction-summary-card";
+import { TransactionTabs, type TransactionTab } from "../components/shared/transaction-tabs";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import {
@@ -27,7 +29,6 @@ import {
 import { FormField, TextField } from "../components/ui/form-field";
 import { Input, Select } from "../components/ui/input";
 import { ErrorState, LoadingState } from "../components/ui/states";
-import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { currentMonth, formatDate, formatMoney, monthEnd, monthStart } from "../lib/format";
 import type { Account, Category, Transaction, TransactionList } from "../types";
 
@@ -88,7 +89,7 @@ export default function TransactionsPage() {
   const [filters, setFilters] = useState<Filters>({ ...emptyFilters, search: initialSearch });
   const [applied, setApplied] = useState<Filters>({ ...emptyFilters, search: initialSearch });
   const [page, setPage] = useState(0);
-  const [activeTab, setActiveTab] = useState<"all" | "income" | "spending" | "transfers">("all");
+  const [activeTab, setActiveTab] = useState<TransactionTab>("all");
 
   useEffect(() => {
     const querySearch = searchParams.get("search") ?? "";
@@ -275,7 +276,7 @@ export default function TransactionsPage() {
     setPage(0);
   }
 
-  function changeTransactionTab(tab: "all" | "income" | "spending" | "transfers") {
+  function changeTransactionTab(tab: TransactionTab) {
     setActiveTab(tab);
     setPage(0);
     setFilters((previous) => {
@@ -472,28 +473,27 @@ export default function TransactionsPage() {
       />
 
       <section className="ui-metric-grid" aria-label="Ledger totals">
-        <MetricCard
+        <TransactionSummaryCard
           label="Income"
           value={formatMoney(data?.credits ?? "0")}
           hint="Transfers excluded"
           icon={TrendingUp}
           tone="positive"
         />
-        <MetricCard
+        <TransactionSummaryCard
           label="Spending"
           value={formatMoney(data?.debits ?? "0")}
           hint="Transfers excluded"
           icon={TrendingDown}
-          invertChange
           tone="negative"
         />
-        <MetricCard
+        <TransactionSummaryCard
           label="Net cash flow"
           value={formatMoney(data?.net ?? "0")}
           hint="For the active filters"
           icon={Wallet}
         />
-        <MetricCard
+        <TransactionSummaryCard
           label="Transfers"
           value={formatMoney(data?.transfers ?? "0")}
           hint="Reported, never counted"
@@ -501,14 +501,7 @@ export default function TransactionsPage() {
         />
       </section>
 
-      <Tabs value={activeTab} onValueChange={(value) => changeTransactionTab(value as typeof activeTab)}>
-        <TabsList aria-label="Transaction type">
-          <TabsTrigger value="all">All transactions</TabsTrigger>
-          <TabsTrigger value="income">Income</TabsTrigger>
-          <TabsTrigger value="spending">Spending</TabsTrigger>
-          <TabsTrigger value="transfers">Transfers</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <TransactionTabs value={activeTab} onChange={changeTransactionTab} />
 
       <Card>
         <CardHeader>
@@ -531,17 +524,22 @@ export default function TransactionsPage() {
       </Card>
 
       <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>Filters</CardTitle>
+            <p className="ui-card-description">
+              Narrow the ledger by month, account, category, direction or transfer status.
+            </p>
+          </div>
+        </CardHeader>
         <CardContent>
           <form className="filters" onSubmit={applyFilters}>
-            <label className="ui-form-field">
-              <span className="ui-form-label">Month</span>
-              <Input
-                type="month"
-                value={filters.month}
-                onChange={(event) => setFilters({ ...filters, month: event.target.value })}
-                required
-              />
-            </label>
+            <DateRangeFilter
+              value={filters.month}
+              onChange={(month) => setFilters({ ...filters, month })}
+              label="Month"
+              required
+            />
             <label className="ui-form-field">
               <span className="ui-form-label">Account</span>
               <Select
@@ -613,6 +611,14 @@ export default function TransactionsPage() {
       </Card>
 
       <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>Transactions</CardTitle>
+            <p className="ui-card-description">
+              Sorted by date within the active filters. Transfers can be reclassified inline.
+            </p>
+          </div>
+        </CardHeader>
         <CardContent>
           {listQuery.isLoading ? (
             <LoadingState label="Loading transactions" rows={3} />

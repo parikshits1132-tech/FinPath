@@ -45,6 +45,7 @@ export interface FinpathLogoProps {
   variant?: LogoVariant;
   size?: number;
   wordmark?: string;
+  wordmarkClassName?: string;
   color?: string;
   className?: string;
 }
@@ -122,6 +123,7 @@ export function FinpathLogo({
   variant = "lockup",
   size = 32,
   wordmark = "finpath",
+  wordmarkClassName,
   color,
   className,
 }: FinpathLogoProps) {
@@ -143,7 +145,7 @@ export function FinpathLogo({
     return (
       <div className="flex items-center gap-3">
         <MonochromeSymbol color="#0B0F1A" />
-        <span className="font-headline text-headline-md font-semibold tracking-tight text-light-on-background">
+        <span className="font-headline text-headline-md font-semibold tracking-tight text-primary">
           {wordmark}
         </span>
       </div>
@@ -154,7 +156,7 @@ export function FinpathLogo({
     return (
       <div className="flex items-center gap-3">
         <MonochromeSymbol color="#F5F7FA" />
-        <span className="font-headline text-headline-md font-semibold tracking-tight text-dark-on-background">
+        <span className="font-headline text-headline-md font-semibold tracking-tight text-primary">
           {wordmark}
         </span>
       </div>
@@ -170,7 +172,7 @@ export function FinpathLogo({
         {LOGO_PATH_1}
         {LOGO_PATH_2}
       </svg>
-      <span className="font-headline text-headline-md font-semibold tracking-tight text-light-on-surface dark:text-dark-on-surface">
+      <span className={`font-headline text-headline-md font-semibold tracking-tight text-primary ${wordmarkClassName ?? ""}`}>
         {wordmark}
       </span>
     </div>

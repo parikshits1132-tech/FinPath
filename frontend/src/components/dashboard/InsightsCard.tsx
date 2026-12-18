@@ -28,12 +28,12 @@ export function InsightsCard({ insights, loading, error, onRetry, periodLabel }:
 
   return (
     <article
-      className="card-fade-rise md:col-span-4 lg:col-span-4 relative overflow-hidden rounded-xl border border-light-outline-variant dark:border-dark-outline-variant p-card-pad shadow-[0_12px_40px_rgba(16,24,40,0.12)] transition-transform duration-card-hover ease-card-hover hover:-translate-y-0.5 flex flex-col justify-between min-h-[280px]"
+      className="card-fade-rise md:col-span-8 lg:col-span-4 relative flex min-h-[320px] flex-col gap-gutter-lg overflow-hidden rounded-xl border border-light-outline-variant dark:border-dark-outline-variant p-card-pad shadow-[0_12px_40px_rgba(16,24,40,0.12)] transition-transform duration-card-hover ease-card-hover hover:-translate-y-0.5"
       style={{ animationDelay: "300ms" }}
     >
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(circle_at_86%_12%,rgba(255,255,255,0.34),transparent_23%),linear-gradient(145deg,#2749a8,#0d6d73)]"
+        className="absolute inset-0 bg-[radial-gradient(circle_at_86%_12%,rgba(255,255,255,0.12),transparent_23%),linear-gradient(145deg,#2749a8,#0d6d73)]"
       />
 
       <div className="relative z-10 flex items-center justify-between gap-gutter-sm">
@@ -55,7 +55,7 @@ export function InsightsCard({ insights, loading, error, onRetry, periodLabel }:
 
       {loading ? (
         <div
-          className="relative z-10 flex flex-col gap-gutter-sm mt-auto pt-gutter-xl"
+          className="relative z-10 flex flex-col gap-gutter-sm"
           role="status"
           aria-label="Loading insights"
         >
@@ -64,7 +64,7 @@ export function InsightsCard({ insights, loading, error, onRetry, periodLabel }:
           <div className="h-4 w-full rounded-full bg-light-on-primary/15 animate-pulse" />
         </div>
       ) : error ? (
-        <div className="relative z-10 flex flex-col items-start gap-gutter-sm mt-auto pt-gutter-xl">
+        <div className="relative z-10 flex flex-col items-start gap-gutter-sm">
           <CircleAlert size={28} aria-hidden="true" className="text-light-on-primary" />
           <p className="font-title text-title-md text-light-on-primary">Observations unavailable</p>
           <p className="font-body text-body-md text-light-on-primary/90">
@@ -82,7 +82,7 @@ export function InsightsCard({ insights, loading, error, onRetry, periodLabel }:
           </button>
         </div>
       ) : !active ? (
-        <div className="relative z-10 flex flex-col items-start gap-gutter-sm mt-auto pt-gutter-xl">
+        <div className="relative z-10 flex flex-col items-start gap-gutter-sm">
           <span className="font-display text-display-xl-mobile md:text-display-xl text-light-on-primary tabular-nums">
             —
           </span>
@@ -100,7 +100,7 @@ export function InsightsCard({ insights, loading, error, onRetry, periodLabel }:
           </Link>
         </div>
       ) : (
-        <div className="relative z-10 flex flex-col gap-gutter-md mt-auto pt-gutter-xl">
+        <div className="relative z-10 flex flex-1 flex-col gap-gutter-md">
           <span className="font-display text-display-xl-mobile md:text-display-xl text-light-on-primary tabular-nums">
             {insightStat(active)}
           </span>
@@ -112,7 +112,7 @@ export function InsightsCard({ insights, loading, error, onRetry, periodLabel }:
           </p>
           {slides.length > 1 && (
             <div
-              className="grid grid-cols-3 gap-gutter-sm pt-gutter-sm -mb-gutter-md"
+              className="mt-auto grid grid-cols-3 gap-gutter-sm pt-gutter-sm"
               role="tablist"
               aria-label="Insight slides"
             >

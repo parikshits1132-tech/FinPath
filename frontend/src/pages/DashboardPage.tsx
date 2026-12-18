@@ -1,4 +1,4 @@
-﻿import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronDown, Copy, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -36,10 +36,10 @@ type PeriodView = "month" | "year";
 const WINDOW_MONTHS = 24;
 
 const FILTER_PILL =
-  "inline-flex items-center gap-gutter-sm min-h-target-min px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md shadow-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-control-tap";
+  "inline-flex items-center gap-gutter-sm min-h-target-min px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-primary font-label text-label-md shadow-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-control-tap";
 
 const ICON_BUTTON =
-  "inline-flex items-center justify-center w-target-min h-target-min rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-control-tap";
+  "inline-flex items-center justify-center w-target-min h-target-min rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-secondary hover:text-primary transition-colors duration-control-tap";
 
 export default function DashboardPage() {
   const [month, setMonth] = useState(currentMonth());
@@ -120,11 +120,11 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="flex flex-col gap-gutter-xl">
+    <div className="ui-page dashboard-page flex flex-col gap-gutter-xl">
       {/* Page Title & Always-Visible Filter Controls */}
       <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-lg pt-gutter-xs">
         <div className="flex items-center gap-gutter-md">
-          <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface">
+          <h1 className="font-display text-display-lg-mobile md:text-display-lg text-primary">
             Overview
           </h1>
           <button
@@ -139,11 +139,11 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-gutter-sm">
-          <label className="relative inline-flex items-center gap-gutter-sm min-h-target-min px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md shadow-sm focus-within:ring-2 focus-within:ring-accent-blue">
+          <label className="relative inline-flex items-center gap-gutter-sm min-h-target-min px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-primary font-label text-label-md shadow-sm focus-within:ring-2 focus-within:ring-accent-blue">
             <CalendarDays
               size={16}
               aria-hidden="true"
-              className="text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              className="text-secondary"
             />
             <span className="sr-only">Reporting month</span>
             <input
@@ -153,11 +153,11 @@ export default function DashboardPage() {
               onChange={(event) => {
                 if (event.target.value) setMonth(event.target.value);
               }}
-              className="bg-transparent border-0 p-0 font-label text-label-md tabular-nums text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-0 cursor-pointer"
+              className="bg-transparent border-0 p-0 font-label text-label-md tabular-nums text-primary focus:outline-none focus:ring-0 cursor-pointer"
             />
           </label>
 
-          <span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant px-gutter-xs">
+          <span className="font-label text-label-md text-secondary px-gutter-xs">
             compared to
           </span>
 
@@ -172,7 +172,7 @@ export default function DashboardPage() {
                 <ChevronDown
                   size={16}
                   aria-hidden="true"
-                  className="text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                  className="text-secondary"
                 />
               </button>
             </DropdownMenuTrigger>
@@ -182,13 +182,13 @@ export default function DashboardPage() {
             >
               <DropdownMenuItem
                 onSelect={() => setView("month")}
-                className="!rounded !px-gutter-md !py-gutter-sm !font-label !text-label-sm !text-light-on-surface dark:!text-dark-on-surface"
+                className="!rounded !px-gutter-md !py-gutter-sm !font-label !text-label-sm text-primary"
               >
                 Monthly
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => setView("year")}
-                className="!rounded !px-gutter-md !py-gutter-sm !font-label !text-label-sm !text-light-on-surface dark:!text-dark-on-surface"
+                className="!rounded !px-gutter-md !py-gutter-sm !font-label !text-label-sm text-primary"
               >
                 Yearly
               </DropdownMenuItem>
@@ -201,7 +201,7 @@ export default function DashboardPage() {
             aria-controls="signature-row"
             onClick={() => setSignatureVisible((visible) => !visible)}
             className={cn(
-              "inline-flex items-center gap-gutter-xs min-h-target-min px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors duration-control-tap",
+              "inline-flex items-center gap-gutter-xs min-h-target-min px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-primary font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors duration-control-tap",
               FOCUS_RING,
             )}
           >
@@ -239,6 +239,7 @@ export default function DashboardPage() {
 
         <SavingsRateCard
           points={chartPoints}
+          selectedMonth={view === "month" ? month : selectedYear}
           loading={seriesQuery.isLoading}
           error={seriesQuery.isError}
           onRetry={() => void seriesQuery.refetch()}
@@ -261,14 +262,6 @@ export default function DashboardPage() {
           budgetLimit={budgetLimit}
           budgetRemaining={budgetRemaining}
           overBudgetCount={overBudgetCount}
-        />
-
-        <InsightsCard
-          insights={insights}
-          loading={insightsQuery.isLoading}
-          error={insightsQuery.isError}
-          onRetry={() => void insightsQuery.refetch()}
-          periodLabel={periodLabel}
         />
 
         {signatureVisible && (
@@ -300,6 +293,14 @@ export default function DashboardPage() {
           loading={transactionsQuery.isLoading}
           error={transactionsQuery.isError}
           onRetry={() => void transactionsQuery.refetch()}
+        />
+
+        <InsightsCard
+          insights={insights}
+          loading={insightsQuery.isLoading}
+          error={insightsQuery.isError}
+          onRetry={() => void insightsQuery.refetch()}
+          periodLabel={periodLabel}
         />
       </main>
     </div>

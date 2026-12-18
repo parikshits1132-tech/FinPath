@@ -126,7 +126,7 @@ export function NetWorthTrendCard({
       <header className="flex flex-wrap items-center justify-between gap-gutter-md">
         <h2
           id="net-worth-trend-title"
-          className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface"
+          className="font-title text-title-md text-primary"
         >
           Net worth trend
         </h2>
@@ -153,8 +153,8 @@ export function NetWorthTrendCard({
         />
       ) : error ? (
         <div className="h-[160px] flex flex-col items-center justify-center text-center gap-gutter-sm">
-          <CircleAlert size={28} aria-hidden="true" className="text-light-error dark:text-dark-error" />
-          <p className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+          <CircleAlert size={28} aria-hidden="true" className="text-danger" />
+          <p className="font-label text-label-md text-primary">
             Net worth history unavailable
           </p>
           <button
@@ -173,12 +173,12 @@ export function NetWorthTrendCard({
           <CircleAlert
             size={28}
             aria-hidden="true"
-            className="text-light-on-surface-variant dark:text-dark-on-surface-variant"
+            className="text-secondary"
           />
-          <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          <p className="font-title text-title-md text-primary">
             No net worth history yet
           </p>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="font-body text-body-md text-secondary">
             Monthly snapshots of assets and liabilities will appear here.
           </p>
         </div>
@@ -238,7 +238,7 @@ export function NetWorthTrendCard({
                 })}
 
               <g
-                className="font-label text-label-sm fill-light-on-surface-variant dark:fill-dark-on-surface-variant"
+                className="font-label text-label-sm fill-muted"
                 fontSize="11"
                 textAnchor="middle"
                 fontFamily="Inter, sans-serif"

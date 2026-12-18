@@ -149,7 +149,7 @@ export function CashFlowFunnelCard({
       style={{ animationDelay: "0ms" }}
     >
       <header className="flex items-center justify-between gap-gutter-md">
-        <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+        <h2 className="font-title text-title-md text-primary">
           Cash flow
         </h2>
         <Link to="/reports" aria-label="Open reports" className={cn(ICON_LINK, FOCUS_RING)}>
@@ -172,11 +172,11 @@ export function CashFlowFunnelCard({
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center text-center py-shell-pad gap-gutter-sm">
-          <CircleAlert size={32} aria-hidden="true" className="text-light-error dark:text-dark-error" />
-          <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          <CircleAlert size={32} aria-hidden="true" className="text-danger" />
+          <p className="font-title text-title-md text-primary">
             Unable to load cash flow
           </p>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
+          <p className="font-body text-body-md text-secondary max-w-md">
             Cash-flow data could not be loaded for this period. Retry to fetch the latest figures.
           </p>
           <button
@@ -192,11 +192,11 @@ export function CashFlowFunnelCard({
         </div>
       ) : !hasData ? (
         <div className="flex flex-col items-center justify-center text-center py-shell-pad gap-gutter-sm">
-          <CircleAlert size={32} aria-hidden="true" className="text-light-on-surface-variant dark:text-dark-on-surface-variant" />
-          <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          <CircleAlert size={32} aria-hidden="true" className="text-secondary" />
+          <p className="font-title text-title-md text-primary">
             No cash flow in this window
           </p>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
+          <p className="font-body text-body-md text-secondary max-w-md">
             Import a statement or add a transaction to populate income, expenses and budget
             progress for this period.
           </p>
@@ -232,8 +232,8 @@ export function CashFlowFunnelCard({
                       className={cn(
                         "block font-label text-label-sm",
                         selected
-                          ? "text-light-on-surface dark:text-dark-on-surface"
-                          : "text-light-on-surface-variant dark:text-dark-on-surface-variant",
+                          ? "text-primary"
+                          : "text-secondary",
                       )}
                     >
                       {stage.label}
@@ -242,8 +242,8 @@ export function CashFlowFunnelCard({
                       className={cn(
                         "block font-headline text-headline-md tabular-nums mt-0.5",
                         selected
-                          ? "text-light-on-surface dark:text-dark-on-surface"
-                          : "text-light-on-surface-variant dark:text-dark-on-surface-variant",
+                          ? "text-primary"
+                          : "text-secondary",
                       )}
                     >
                       {formatMoneyCompact(stage.value)}
@@ -283,7 +283,7 @@ export function CashFlowFunnelCard({
 
                 {/* Y axis scale labels */}
                 <g
-                  className="font-label text-label-sm fill-light-on-surface-variant dark:fill-dark-on-surface-variant tabular-nums"
+                  className="font-label text-label-sm fill-muted tabular-nums"
                   fontSize="11"
                 >
                   {[1, 0.75, 0.5, 0.25, 0].map((ratio, index) => (
@@ -365,9 +365,9 @@ export function CashFlowFunnelCard({
       {/* Liquid Glass explore bar backed by deterministic insights */}
       <div className="rounded-md liquid-glass p-gutter-md flex flex-col gap-gutter-sm">
         <div className="flex items-center justify-between gap-gutter-sm px-gutter-xs">
-          <div className="flex items-center gap-gutter-xs">
-            <Sparkles size={18} aria-hidden="true" className="text-accent-blue" />
-            <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+          <div className="flex items-center gap-gutter-xs min-w-0">
+            <Sparkles size={18} aria-hidden="true" className="shrink-0 text-accent-blue" />
+            <span className="min-w-0 font-label text-label-md text-primary">
               What would you like to explore next?
             </span>
           </div>
@@ -377,7 +377,7 @@ export function CashFlowFunnelCard({
             aria-expanded={exploreOpen}
             onClick={() => setExploreOpen((open) => !open)}
             className={cn(
-              "inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface",
+              "inline-flex items-center justify-center w-target-min h-target-min rounded-full text-secondary hover:text-primary",
               FOCUS_RING,
             )}
           >
@@ -392,16 +392,20 @@ export function CashFlowFunnelCard({
         {exploreOpen && (
           <>
             <div className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low rounded border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm flex flex-wrap lg:flex-nowrap items-center justify-between gap-gutter-sm shadow-sm">
-              <div className="flex flex-wrap items-center gap-gutter-xs min-h-[32px]">
-                <span className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+              <div className="flex min-w-0 flex-col items-start gap-gutter-xs">
+                <span className="font-body text-body-md text-primary">
                   What changed in my spending and budgets this month?
                 </span>
                 <Link
-                  to="/insights"
-                  className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container border border-light-outline-variant font-mono text-mono-sm hover:opacity-85"
+                  to={`/insights?month=${month}`}
+                  className={cn(
+                    "inline-flex items-center gap-gutter-xs rounded-sm font-label text-label-sm font-semibold text-info hover:underline",
+                    FOCUS_RING,
+                  )}
                   aria-label={`Open observations for ${periodLabel}`}
                 >
-                  /insights?month={month}
+                  View observations for {periodLabel}
+                  <ArrowUpRight size={14} aria-hidden="true" />
                 </Link>
               </div>
               <button
@@ -426,21 +430,21 @@ export function CashFlowFunnelCard({
                 className="rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-start justify-between gap-gutter-md"
               >
                 {insightsLoading ? (
-                  <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <p className="font-body text-body-md text-secondary">
                     Loading observations for {periodLabel}…
                   </p>
                 ) : insightsError ? (
-                  <p className="font-body text-body-md text-light-error dark:text-dark-error">
+                  <p className="font-body text-body-md text-danger">
                     Observations are unavailable right now. Try again shortly.
                   </p>
                 ) : topInsight ? (
-                  <div className="flex items-start gap-gutter-sm">
+                  <div className="flex min-w-0 items-start gap-gutter-sm">
                     <TriangleAlert
                       size={18}
                       aria-hidden="true"
                       className={cn("mt-0.5 shrink-0", severityAccent(topInsight.severity))}
                     />
-                    <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                    <p className="min-w-0 font-body text-body-md text-primary">
                       <strong className="font-semibold">{topInsight.title}:</strong>{" "}
                       {topInsight.message}{" "}
                       <Link to="/insights" className="font-semibold text-accent-blue hover:underline">
@@ -449,7 +453,7 @@ export function CashFlowFunnelCard({
                     </p>
                   </div>
                 ) : (
-                  <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <p className="font-body text-body-md text-secondary">
                     No observations recorded for {periodLabel} yet. Add transactions or set budgets
                     to generate them.
                   </p>
@@ -460,7 +464,7 @@ export function CashFlowFunnelCard({
                   aria-label="Dismiss diagnosis"
                   onClick={() => setShowDiagnosis(false)}
                   className={cn(
-                    "shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface",
+                    "shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full text-secondary hover:text-primary",
                     FOCUS_RING,
                   )}
                 >

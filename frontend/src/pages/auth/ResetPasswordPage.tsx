@@ -48,14 +48,14 @@ export default function ResetPasswordPage() {
     return `px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm transition-colors ${
       active
         ? "bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface"
-        : "bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant"
+        : "bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-low text-secondary border border-light-outline-variant dark:border-dark-outline-variant"
     }`;
   };
 
   const showRequest = state !== "success";
 
   return (
-    <div className="min-h-screen bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased relative overflow-x-hidden">
+    <div className="min-h-screen bg-light-background dark:bg-dark-background text-primary dark:text-primary font-body antialiased relative overflow-x-hidden">
       {/* Blurred login background (split 45/55 shell softened behind modal) */}
       <div
         aria-hidden="true"
@@ -87,7 +87,7 @@ export default function ResetPasswordPage() {
       {/* Top utility bar (state switcher + dark mode) */}
       <header className="relative z-20 max-w-[1360px] mx-auto px-gutter-lg pt-gutter-lg flex flex-wrap items-center justify-between gap-gutter-sm">
         <div className="flex flex-wrap items-center gap-gutter-xs">
-          <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low px-gutter-sm py-gutter-xs rounded-full">
+          <span className="font-label text-label-sm text-primary bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low px-gutter-sm py-gutter-xs rounded-full">
             Preview:
           </span>
           <button
@@ -120,7 +120,7 @@ export default function ResetPasswordPage() {
           type="button"
           onClick={() => setTheme(isDark ? "light" : "dark")}
           aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-          className="inline-flex items-center justify-center w-target-min h-target-min rounded-full bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
+          className="inline-flex items-center justify-center w-target-min h-target-min rounded-full bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-secondary"
         >
           {isDark ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
         </button>
@@ -142,7 +142,7 @@ export default function ResetPasswordPage() {
             <Link
               to="/login"
               aria-label="Close and return to sign in"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full text-secondary hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container"
             >
               <X size={20} aria-hidden="true" />
             </Link>
@@ -170,11 +170,11 @@ export default function ResetPasswordPage() {
               <div className="flex flex-col gap-gutter-xs">
                 <h1
                   id="fp-heading"
-                  className="font-display text-display-lg-mobile sm:text-display-md text-light-on-surface dark:text-dark-on-surface font-bold"
+                  className="font-display text-display-lg-mobile sm:text-display-md text-primary font-bold"
                 >
                   Forgot password?
                 </h1>
-                <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <p className="font-body text-body-md text-secondary">
                   Enter your work email and we&apos;ll send a secure link to reset your password.
                 </p>
               </div>
@@ -194,7 +194,7 @@ export default function ResetPasswordPage() {
                       required
                       aria-invalid={emailError}
                       aria-describedby={emailError ? "reset-email-err" : undefined}
-                      className={`peer w-full min-h-target-min pt-5 pb-1.5 px-gutter-lg rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border text-light-on-surface dark:text-dark-on-surface font-body text-body-md transition-shadow duration-control-tap focus:outline-none focus:border-accent-blue focus:ring-4 focus:ring-accent-blue/20 ${
+                      className={`peer w-full min-h-target-min pt-5 pb-1.5 px-gutter-lg rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border text-primary font-body text-body-md transition-shadow duration-control-tap focus:outline-none focus:border-accent-blue focus:ring-4 focus:ring-accent-blue/20 ${
                         emailError
                           ? "border-light-error dark:border-dark-error"
                           : "border-light-outline-variant dark:border-dark-outline-variant"
@@ -202,7 +202,7 @@ export default function ResetPasswordPage() {
                     />
                     <label
                       htmlFor="reset-email"
-                      className="pointer-events-none absolute left-4 top-2 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant transition-all peer-placeholder-shown:top-3.5 peer-placeholder-shown:text-body-md peer-focus:top-2 peer-focus:text-label-sm peer-focus:text-light-primary dark:peer-focus:text-dark-primary"
+                      className="pointer-events-none absolute left-4 top-2 font-label text-label-sm text-secondary transition-all peer-placeholder-shown:top-3.5 peer-placeholder-shown:text-body-md peer-focus:top-2 peer-focus:text-label-sm peer-focus:text-light-primary dark:peer-focus:text-dark-primary"
                     >
                       Work email
                     </label>
@@ -211,7 +211,7 @@ export default function ResetPasswordPage() {
                     <p
                       id="reset-email-err"
                       role="alert"
-                      className="font-label text-label-sm text-light-error dark:text-dark-error flex items-center gap-gutter-xs"
+                      className="font-label text-label-sm text-danger flex items-center gap-gutter-xs"
                     >
                       <CircleAlert size={15} aria-hidden="true" />
                       <span>That email doesn&apos;t look right</span>
@@ -246,12 +246,12 @@ export default function ResetPasswordPage() {
                 </span>
               </div>
               <div className="flex flex-col gap-gutter-xs">
-                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                <h2 className="font-headline text-headline-md text-primary">
                   Check your inbox
                 </h2>
-                <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <p className="font-body text-body-md text-secondary">
                   We sent a reset link to{" "}
-                  <strong className="font-semibold text-light-on-surface dark:text-dark-on-surface">
+                  <strong className="font-semibold text-primary">
                     {sentTo || email}
                   </strong>
                   .
@@ -260,7 +260,7 @@ export default function ResetPasswordPage() {
               <button
                 type="button"
                 onClick={handleResend}
-                className="w-full min-h-target-min px-gutter-lg rounded bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-light-on-surface dark:text-dark-on-surface"
+                className="w-full min-h-target-min px-gutter-lg rounded bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-primary"
               >
                 Resend reset link
               </button>
@@ -270,7 +270,7 @@ export default function ResetPasswordPage() {
           {/* Back to sign in link */}
           <Link
             to="/login"
-            className="inline-flex items-center justify-center gap-gutter-xs min-h-target-min font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
+            className="inline-flex items-center justify-center gap-gutter-xs min-h-target-min font-label text-label-md text-secondary hover:text-primary"
           >
             <ArrowLeft size={17} aria-hidden="true" />
             <span>Back to sign in</span>

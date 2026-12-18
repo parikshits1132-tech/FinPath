@@ -4,16 +4,18 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
-import { InsightComparison } from "../components/charts/insight-comparison";
+import { DateRangeFilter } from "../components/shared/date-range-filter";
+import { InsightCard } from "../components/shared/insight-card";
+import { LoadingSkeleton } from "../components/shared/loading-skeleton";
 import { PageHeader } from "../components/shared/page-header";
 import { MetricCard } from "../components/shared/metric-card";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { EmptyState, ErrorState, LoadingState } from "../components/ui/states";
+import { EmptyState, ErrorState } from "../components/ui/states";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { currentMonth, formatMoney, formatMonth } from "../lib/format";
-import type { Insight, InsightsBundle, InsightSeverity } from "../types";
+import type { InsightsBundle, InsightSeverity } from "../types";
 
 const SEVERITY_LABELS: Record<InsightSeverity, string> = {
   warning: "Needs attention",
@@ -151,12 +153,12 @@ export default function InsightsPage() {
         title="What stands out"
         description="Every observation is computed from your own ledger, budgets and snapshots. Evidence is shown so each number can be verified."
         actions={
-          <input
-            type="month"
-            className="ui-input ui-month-input"
+          <DateRangeFilter
             value={month}
-            onChange={(event) => setMonth(event.target.value)}
-            aria-label="Insight month"
+            onChange={setMonth}
+            label="Month"
+            ariaLabel="Insight month"
+            hideLabel
           />
         }
       />
@@ -171,7 +173,7 @@ export default function InsightsPage() {
           onRetry={() => void insightsQuery.refetch()}
         />
       ) : insightsQuery.isLoading ? (
-        <LoadingState label="Computing insights" rows={3} />
+        <LoadingSkeleton label="Computing insights" rows={3} />
       ) : (
         <>
           <section className="ui-metric-grid" aria-label="Insight summary">
@@ -256,38 +258,17 @@ export default function InsightsPage() {
                   />
                 ) : (
                   <div className="ui-insight-cards">
-                    {visible.map((insight: Insight) => (
-                      <article
-                        className={`ui-insight-card ui-insight-card-${insight.severity}`}
+                    {visible.map((insight) => (
+                      <InsightCard
                         key={insight.key}
-                      >
-                        <div className="ui-insight-card-head">
-                          <Badge variant={SEVERITY_VARIANTS[insight.severity]}>
-                            {SEVERITY_LABELS[insight.severity]}
-                          </Badge>
-                          <span className="insight-category">
-                            {formatInsightCategory(insight.category)}
-                          </span>
-                        </div>
-                        <h3>{insight.title}</h3>
-                        <p title={formatInsightMessage(insight.message)}>
-                          {formatInsightMessage(insight.message)}
-                        </p>
-                        <InsightComparison
-                          evidence={insight.evidence}
-                          formatValue={formatInsightValue}
-                        />
-                        {Object.keys(insight.evidence).length > 0 && (
-                          <dl className="evidence">
-                            {Object.entries(insight.evidence).map(([key, value]) => (
-                              <div key={key} className="evidence-row">
-                                <dt>{EVIDENCE_LABELS[key] ?? key.replace(/_/g, " ")}</dt>
-                                <dd>{formatInsightValue(key, value)}</dd>
-                              </div>
-                            ))}
-                          </dl>
-                        )}
-                      </article>
+                        insight={insight}
+                        severityLabel={SEVERITY_LABELS[insight.severity]}
+                        severityVariant={SEVERITY_VARIANTS[insight.severity]}
+                        categoryLabel={formatInsightCategory(insight.category)}
+                        formatMessage={formatInsightMessage}
+                        formatValue={formatInsightValue}
+                        evidenceLabels={EVIDENCE_LABELS}
+                      />
                     ))}
                   </div>
                 )}

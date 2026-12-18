@@ -239,3 +239,84 @@ table, date-picker or icon library would overlap and is rejected.
    unstyled classes, broken image or console errors.
 
 Verification of this pass will be appended to this document when complete.
+
+## 11. Implementation & verification report
+
+### 11.1 Root cause: Light Mode button/text visibility
+
+`cn()` used plain `twMerge` from `tailwind-merge` v3.7. That version did not know FinPath's custom
+font-size utilities (`text-display-xl`, `text-title-md`, `text-label-sm`, `text-body-md`, etc.), so
+it classified them as text-colour utilities. When a component combined a size class with a semantic
+colour class (e.g. `text-label-md text-light-on-primary`), `twMerge` dropped the colour as a
+conflicting `text-*` class, leaving raw text colour to be inherited from the light surface. Buttons
+and labels then rendered light text on a light background.
+
+- Fixed globally in `frontend/src/lib/cn.ts` with `extendTailwindMerge`, registering every custom
+  `theme.text` font size so sizes and colours are merged independently.
+- Corrected `--light-on-primary-container` / `--dark-on-primary-container` to `#FFFFFF` in
+  `tokens.css` and `tailwind.config.ts`.
+- `.ui-btn:disabled` now reduces opacity only (never overrides text colour); `.ui-btn-primary` in
+  Dark Mode uses solid `var(--primary)` with dark text and a lighter hover surface; `.ui-btn-link`
+  keeps its primary colour under hover and adds underline.
+- Contrast token fixes found by the final audit: light `--info` / `--ai` now map to
+  `--light-primary` (badge contrast ≥ 4.5:1), and dark `--credit` maps to `--text-success` so credit
+  amounts stay legible on dark cards.
+
+### 11.2 Shared components added / preserved
+
+Added under `frontend/src/components/shared/`: `date-range-filter.tsx`,
+`transaction-summary-card.tsx`, `transaction-tabs.tsx`, `account-card.tsx`, `insight-card.tsx`,
+`report-chart-card.tsx`, `chart-container.tsx`, `responsive-table.tsx`, `loading-skeleton.tsx`.
+Existing `PageHeader`, `SectionHeader`, `MetricCard`, `ChartCard`, `EmptyState`, `ErrorState` and
+the Radix/TanStack primitives remain the building blocks; `reports` charts reuse `CashFlowChart`,
+`SpendingDonut`, `AllocationDonut` and `NetWorthAreaChart`. No new dependency was added.
+
+`frontend/src/styles/ui.css` received only scoped, token-based additions (compact date filter,
+transaction tabs, account meta grid, report budget rows, insight-card message de-clamping, chart
+containers, responsive stacking). `budget-progress-*` styles implement the Overview Budget widget
+summary row plus full-width top-5 progress tracks; activity-heatmap rules constrain columns and
+ellipsize labels instead of overflowing.
+
+### 11.3 Pages improved
+
+- **Overview (`DashboardPage`)**: aligned header/logo/pill nav/tablet rail/mobile tab bar, kept the
+  responsive bento grid, fixed the Budget widget overflow with readable progress rows, made
+  Savings Rate default to the selected reporting month (not the peak), balanced Net Worth
+  bars/snapshot, and made the Cash Flow chart/tooltip and Transactions labels fit their cards.
+  Paired the Insights card with Recent Transactions (8 + 4 columns on desktop, full-width rows on
+  tablet/mobile) so no orphaned 4-column card leaves an empty grid row; the Insights card's slide
+  indicator anchors to the bottom when stretched to match its row partner.
+- **Transactions**: shared summary cards, `All transactions / Income / Spending / Transfers` tabs,
+  styled month filter, section headings and ledger card; preserved every filter, sorting,
+  pagination/heatmap paging, inline category/transfer updates, CRUD dialog, CSV export and test
+  strings.
+- **Accounts**: summary `MetricCard`s, structured `AccountCard` grid with lucide type icons,
+  institution/identifier "Not available" fallbacks, opening balance, transaction count and opened
+  date; preserved tabs, add/edit/archive/restore/delete flows, balance split, import and source
+  preview. No credit limit/outstanding values are fabricated.
+- **Insights**: month `DateRangeFilter`, summary cards, existing severity tabs and category filter,
+  shared `InsightCard` with comparison bar, evidence grid and full (non-clamped) message; kept
+  `formatInsightValue`/`formatInsightMessage` behaviour and all deterministic copy/tests.
+- **Reports**: month `DateRangeFilter`, 12-month summary cards, Cash Flow and Allocation tabs,
+  Income vs Expenses, Spending by Category, Budget Performance, Net Worth Trend, Investment
+  Allocation (honest empty state for unpriced holdings; never valued at zero), allocation notes,
+  month-by-month `ResponsiveTable` with savings rate explicitly described as net cash flow ÷
+  income, and all CSV exports preserved.
+
+### 11.4 Verification
+
+- **Headless Chrome audit** (CDP with authenticated demo session): 5 routes × 8 viewports × 2
+  themes = 80 page loads at 1280×720, 1366×768, 1440×900, 1920×1080, 2560×1440, 768×1024, 390×844
+  and 360×800. Result: **0 horizontal page overflows, 0 real clipping/overflow elements, 0 loading
+  stalls, 0 alerts, 0 theme mismatches**. All real contrast violations resolved; the only remaining
+  flagged elements are the active nav pill (`relative z-10` span over a sibling motion background)
+  and the gradient AI card label, both false positives because the audit samples the parent surface
+  rather than the overlaid background layer.
+- **Visual review**: screenshots captured and inspected for Reports (Light 1440), Accounts (Light
+  1440), Transactions (Light 1440 and 390), Insights (Light 1440), Dashboard (Light 1440) and
+  Insights (Dark 1440) — cards, charts, legends, evidence grids and mobile stacking render cleanly.
+- **Frontend checks** (from `frontend/`): `npm run typecheck` passed; `npm run test -- --run` passed
+  8 files / 27 tests; `npm run build` passed (`vite build` 3570 modules, warnings only from zod
+  comment annotations in dependencies).
+
+All changes remain uncommitted on `finpath-dev`; nothing has been committed, pushed or reset.

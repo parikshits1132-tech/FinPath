@@ -1,5 +1,5 @@
 import { ArrowUpRight, CircleAlert, RefreshCw } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { formatMonth, formatPercent } from "../../lib/format";
@@ -17,24 +17,51 @@ import {
 
 interface SavingsRateCardProps {
   points: CashFlowPoint[];
+  selectedMonth?: string;
   loading: boolean;
   error: boolean;
   onRetry: () => void;
 }
 
-const PLOT_LEFT = 16;
-const PLOT_RIGHT = 216;
-const BASELINE = 112;
+const PLOT_MARGIN = 16;
+const BASELINE = 166;
 
 function mapY(rate: number): number {
   const clamped = Math.min(100, Math.max(0, rate));
-  return BASELINE - (clamped / 100) * 84;
+  return BASELINE - (clamped / 100) * 108;
 }
 
-export function SavingsRateCard({ points, loading, error, onRetry }: SavingsRateCardProps) {
+export function SavingsRateCard({ points, selectedMonth, loading, error, onRetry }: SavingsRateCardProps) {
   const glowId = `savingsGlow-${useId().replace(/:/g, "")}`;
   const chartPoints = useMemo(() => points.slice(-6), [points]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [chartWidth, setChartWidth] = useState(240);
+  const chartRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = chartRef.current;
+    if (!element) return;
+
+    const updateWidth = (width: number) => {
+      const nextWidth = Math.round(width);
+      if (nextWidth > 0) {
+        setChartWidth((current) => (current === nextWidth ? current : nextWidth));
+      }
+    };
+
+    if (typeof ResizeObserver === "undefined") {
+      const updateFromElement = () => updateWidth(element.getBoundingClientRect().width);
+      updateFromElement();
+      window.addEventListener("resize", updateFromElement);
+      return () => window.removeEventListener("resize", updateFromElement);
+    }
+
+    const observer = new ResizeObserver(([entry]) => {
+      updateWidth(entry.contentRect.width);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     setActiveIndex(null);
@@ -43,7 +70,9 @@ export function SavingsRateCard({ points, loading, error, onRetry }: SavingsRate
   const series = useMemo(() => {
     const count = chartPoints.length;
     return chartPoints.map((point, index) => {
-      const x = count === 1 ? 120 : PLOT_LEFT + (index * (PLOT_RIGHT - PLOT_LEFT)) / (count - 1);
+      const x = count === 1
+        ? chartWidth / 2
+        : PLOT_MARGIN + (index * (chartWidth - PLOT_MARGIN * 2)) / (count - 1);
       const y = mapY(point.savings_rate);
       return {
         x,
@@ -53,15 +82,20 @@ export function SavingsRateCard({ points, loading, error, onRetry }: SavingsRate
         fullLabel: formatMonth(point.month),
       };
     });
-  }, [chartPoints]);
+  }, [chartPoints, chartWidth]);
 
-  const peakIndex = useMemo(() => {
-    if (series.length === 0) return 0;
-    return series.reduce((best, item, index) => (item.rate > series[best].rate ? index : best), 0);
-  }, [series]);
+  const defaultIndex = useMemo(() => {
+    if (chartPoints.length === 0) return 0;
+    if (selectedMonth) {
+      for (let index = chartPoints.length - 1; index >= 0; index -= 1) {
+        if (chartPoints[index].month.startsWith(selectedMonth)) return index;
+      }
+    }
+    return chartPoints.length - 1;
+  }, [chartPoints, selectedMonth]);
 
   const safeIndex =
-    activeIndex !== null && activeIndex >= 0 && activeIndex < series.length ? activeIndex : peakIndex;
+    activeIndex !== null && activeIndex >= 0 && activeIndex < series.length ? activeIndex : defaultIndex;
   const active = series[safeIndex] ?? null;
 
   const path = useMemo(() => {
@@ -78,11 +112,15 @@ export function SavingsRateCard({ points, loading, error, onRetry }: SavingsRate
 
   return (
     <article
-      className={cn(CARD_BASE, CARD_HOVER, "card-fade-rise md:col-span-4 lg:col-span-3 flex flex-col gap-gutter-md")}
+      className={cn(
+        CARD_BASE,
+        CARD_HOVER,
+        "card-fade-rise md:col-span-4 lg:col-span-4 flex min-h-[300px] flex-col gap-gutter-md lg:min-h-[320px] 2xl:min-h-[360px]",
+      )}
       style={{ animationDelay: "120ms" }}
     >
       <header className="flex items-center justify-between gap-gutter-md">
-        <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+        <h2 className="font-title text-title-md text-primary">
           Savings rate
         </h2>
         <Link to="/reports" aria-label="Open reports" className={cn(ICON_LINK, FOCUS_RING)}>
@@ -91,11 +129,11 @@ export function SavingsRateCard({ points, loading, error, onRetry }: SavingsRate
       </header>
 
       {loading ? (
-        <div className="h-[190px] rounded-md skeleton-shimmer" role="status" aria-label="Loading savings rate" />
+        <div className="min-h-[220px] flex-1 rounded-md skeleton-shimmer" role="status" aria-label="Loading savings rate" />
       ) : error ? (
-        <div className="h-[190px] flex flex-col items-center justify-center text-center gap-gutter-sm">
-          <CircleAlert size={28} aria-hidden="true" className="text-light-error dark:text-dark-error" />
-          <p className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+        <div className="min-h-[220px] flex flex-1 flex-col items-center justify-center text-center gap-gutter-sm">
+          <CircleAlert size={28} aria-hidden="true" className="text-danger" />
+          <p className="font-label text-label-md text-primary">
             Savings history unavailable
           </p>
           <button
@@ -110,16 +148,16 @@ export function SavingsRateCard({ points, loading, error, onRetry }: SavingsRate
           </button>
         </div>
       ) : series.length === 0 || !active ? (
-        <div className="h-[190px] flex flex-col items-center justify-center text-center gap-gutter-xs">
+        <div className="min-h-[220px] flex flex-1 flex-col items-center justify-center text-center gap-gutter-xs">
           <CircleAlert
             size={28}
             aria-hidden="true"
-            className="text-light-on-surface-variant dark:text-dark-on-surface-variant"
+            className="text-secondary"
           />
-          <p className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+          <p className="font-label text-label-md text-primary">
             No savings history yet
           </p>
-          <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="font-body text-label-sm text-secondary">
             Add income and expenses to see your monthly savings rate.
           </p>
         </div>
@@ -128,19 +166,19 @@ export function SavingsRateCard({ points, loading, error, onRetry }: SavingsRate
           ariaLabel={`Monthly savings rate chart, showing ${formatPercent(active.rate)} in ${active.fullLabel}`}
           className="savings-rate-chart"
         >
-          <div className="relative flex-1 flex flex-col justify-end min-h-[190px]">
-            <div className="flex justify-center mb-gutter-sm">
-              <span className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-tooltip-surface text-on-tooltip font-label text-label-sm tabular-nums shadow-[0_8px_20px_-4px_rgba(15,23,42,0.28)] transition-all duration-tooltip-enter">
-                <span className="text-tooltip-highlight font-semibold">
-                  {formatPercentWhole(active.rate)}
-                </span>
-                <span>· {active.label}</span>
+          <div ref={chartRef} className="relative flex flex-1 flex-col gap-gutter-xs">
+            <div className="flex items-end justify-between gap-gutter-sm">
+              <span className="font-display text-display-md-mobile xl:text-display-md text-primary tabular-nums">
+                {formatPercentWhole(active.rate)}
+              </span>
+              <span className="mb-1 font-label text-label-md text-secondary">
+                {active.fullLabel}
               </span>
             </div>
 
             <svg
-              viewBox="0 0 240 135"
-              className="w-full h-[135px] overflow-visible"
+              viewBox={`0 0 ${chartWidth} 210`}
+              className="w-full h-[210px] flex-none overflow-visible"
               role="img"
               aria-label={`Monthly savings rate step-line chart, showing ${formatPercent(active.rate)} in ${active.fullLabel}`}
             >
@@ -202,12 +240,12 @@ export function SavingsRateCard({ points, loading, error, onRetry }: SavingsRate
               ))}
 
               <g
-                className="font-label text-label-sm fill-light-on-surface-variant dark:fill-dark-on-surface-variant"
-                fontSize="11"
+                className="font-label text-label-sm fill-muted"
+                fontSize="12"
                 textAnchor="middle"
               >
                 {series.map((point) => (
-                  <text key={`label-${point.label}-${point.x}`} x={point.x} y="130">
+                  <text key={`label-${point.label}-${point.x}`} x={point.x} y="202">
                     {point.label}
                   </text>
                 ))}

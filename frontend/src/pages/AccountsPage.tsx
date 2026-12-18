@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Banknote, CreditCard, Landmark, Plus, Smartphone, Wallet } from "lucide-react";
+import { Building2, CreditCard, Landmark, Plus, Wallet } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -8,10 +8,11 @@ import { z } from "zod";
 
 import { ApiError, api } from "../api";
 import { ChartSurface } from "../components/charts/chart-surface";
-import { ConfirmationDialog } from "../components/shared/confirmation-dialog";
+import { AccountCard } from "../components/shared/account-card";
+import { LoadingSkeleton } from "../components/shared/loading-skeleton";
+import { MetricCard } from "../components/shared/metric-card";
 import { PageHeader } from "../components/shared/page-header";
 import { RecordImportCard } from "../components/shared/record-import";
-import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import {
@@ -24,9 +25,9 @@ import {
 } from "../components/ui/dialog";
 import { FormField, TextField } from "../components/ui/form-field";
 import { Input, Select } from "../components/ui/input";
-import { EmptyState, ErrorState, LoadingState, MetricSkeleton } from "../components/ui/states";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/states";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatMoney } from "../lib/format";
 import type { Account, AccountType, DashboardOverview } from "../types";
 
 const accountTypes: { value: AccountType; label: string }[] = [
@@ -36,14 +37,6 @@ const accountTypes: { value: AccountType; label: string }[] = [
   { value: "cash", label: "Cash" },
   { value: "wallet", label: "Wallet" },
 ];
-
-const typeLabels: Record<AccountType, string> = {
-  savings: "Savings",
-  checking: "Checking",
-  credit_card: "Credit card",
-  cash: "Cash",
-  wallet: "Wallet",
-};
 
 const accountSchema = z.object({
   name: z.string().trim().min(1, "Give the account a name").max(120),
@@ -71,14 +64,6 @@ const emptyForm: AccountForm = {
   opening_balance: "0.0000",
   opening_balance_date: today(),
 };
-
-function accountTypeIcon(accountType: AccountType) {
-  if (accountType === "credit_card") return CreditCard;
-  if (accountType === "wallet") return Wallet;
-  if (accountType === "cash") return Banknote;
-  if (accountType === "checking") return Smartphone;
-  return Landmark;
-}
 
 export default function AccountsPage() {
   const queryClient = useQueryClient();
@@ -256,74 +241,16 @@ export default function AccountsPage() {
 
     return (
       <section className="account-grid" aria-label="Accounts">
-        {items.map((account) => {
-          const AccountIcon = accountTypeIcon(account.account_type);
-          return (
-            <article
-              key={account.id}
-              className={`ui-card account-card ${account.is_active ? "" : "account-card-inactive"}`}
-            >
-              <div className="account-top">
-                <div className="account-identity">
-                  <span className="account-type-icon" aria-hidden="true">
-                    <AccountIcon size={20} />
-                  </span>
-                  <div className="account-name">
-                    <h3>{account.name}</h3>
-                    <small>{account.institution_name || "Institution not available"}</small>
-                  </div>
-                </div>
-                <div className="account-badges">
-                  <Badge variant={account.account_type === "credit_card" ? "info" : "neutral"}>
-                    {typeLabels[account.account_type]}
-                  </Badge>
-                  {!account.is_active && <Badge variant="neutral">Archived</Badge>}
-                </div>
-              </div>
-              <div className="account-balance">
-                <span>Derived balance</span>
-                <span
-                  className={`money ${Number(account.derived_balance) < 0 ? "money-negative" : ""}`}
-                >
-                  {formatMoney(account.derived_balance)}
-                </span>
-              </div>
-              <div className="account-meta">
-                <span>{account.masked_account_number ?? "Identifier not available"}</span>
-                <span>{account.transaction_count} transactions</span>
-                <span>Opened {formatDate(account.opening_balance_date)}</span>
-              </div>
-              <div className="account-actions">
-                <Button variant="outline" size="sm" onClick={() => openEdit(account)}>
-                  Edit
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => archiveMutation.mutate(account)}
-                  disabled={archiveMutation.isPending}
-                >
-                  <Archive size={14} aria-hidden="true" />
-                  {account.is_active ? "Archive" : "Restore"}
-                </Button>
-                <ConfirmationDialog
-                  title="Delete this account?"
-                  description={`${account.name} will be removed. Accounts with transactions need a second confirmation. Archiving keeps history and hides the account from new imports.`}
-                  confirmLabel="Delete"
-                  destructive
-                  onConfirm={async () => {
-                    await removeAccount(account);
-                  }}
-                  trigger={
-                    <Button variant="ghost" size="sm" className="account-delete-button">
-                      Delete
-                    </Button>
-                  }
-                />
-              </div>
-            </article>
-          );
-        })}
+        {items.map((account) => (
+          <AccountCard
+            key={account.id}
+            account={account}
+            onEdit={openEdit}
+            onToggleArchive={(item) => archiveMutation.mutate(item)}
+            onDelete={removeAccount}
+            archivePending={archiveMutation.isPending}
+          />
+        ))}
       </section>
     );
   }
@@ -352,48 +279,38 @@ export default function AccountsPage() {
           onRetry={() => void accountsQuery.refetch()}
         />
       ) : accountsQuery.isLoading ? (
-        <MetricSkeleton count={3} />
+        <LoadingSkeleton variant="metrics" rows={4} />
       ) : (
         <>
           <section className="ui-metric-grid" aria-label="Account summary">
-            <article className="ui-metric">
-              <div className="ui-metric-top">
-                <span className="ui-metric-label">Cash &amp; bank</span>
-                <span className="ui-metric-icon" aria-hidden="true">
-                  <Landmark size={17} />
-                </span>
-              </div>
-              <div className="ui-metric-value">{formatMoney(cashTotal)}</div>
-              <div className="ui-metric-bottom">
-                <span className="ui-metric-hint">{cashAccounts.length} active accounts</span>
-              </div>
-            </article>
-            <article className="ui-metric">
-              <div className="ui-metric-top">
-                <span className="ui-metric-label">Credit card balance</span>
-                <span className="ui-metric-icon" aria-hidden="true">
-                  <CreditCard size={17} />
-                </span>
-              </div>
-              <div className="ui-metric-value">{formatMoney(cardTotal)}</div>
-              <div className="ui-metric-bottom">
-                <span className="ui-metric-hint">{cardAccounts.length} cards counted as debt</span>
-              </div>
-            </article>
-            <article className="ui-metric">
-              <div className="ui-metric-top">
-                <span className="ui-metric-label">Transactions tracked</span>
-                <span className="ui-metric-icon" aria-hidden="true">
-                  <Wallet size={17} />
-                </span>
-              </div>
-              <div className="ui-metric-value">
-                {accounts.reduce((sum, account) => sum + account.transaction_count, 0)}
-              </div>
-              <div className="ui-metric-bottom">
-                <span className="ui-metric-hint">Across all accounts</span>
-              </div>
-            </article>
+            <MetricCard
+              label="Cash & bank"
+              value={formatMoney(cashTotal)}
+              hint={`${cashAccounts.length} active accounts`}
+              icon={Landmark}
+              tone="positive"
+            />
+            <MetricCard
+              label="Credit card balance"
+              value={formatMoney(cardTotal)}
+              hint={`${cardAccounts.length} ${cardAccounts.length === 1 ? "card" : "cards"} counted as debt`}
+              icon={CreditCard}
+              tone={cardTotal > 0 ? "warning" : "default"}
+            />
+            <MetricCard
+              label="Active accounts"
+              value={String(active.length)}
+              hint={`${accounts.length - active.length} archived`}
+              icon={Building2}
+            />
+            <MetricCard
+              label="Transactions tracked"
+              value={String(
+                accounts.reduce((sum, account) => sum + account.transaction_count, 0),
+              )}
+              hint="Across all accounts"
+              icon={Wallet}
+            />
           </section>
 
           <section className="account-balance-split-section" aria-label="Balance split">

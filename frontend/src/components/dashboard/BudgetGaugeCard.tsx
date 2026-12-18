@@ -47,7 +47,7 @@ export function BudgetGaugeCard({
       <header className="flex items-center justify-between gap-gutter-md">
         <h2
           id="budget-gauge-title"
-          className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface"
+          className="font-title text-title-md text-primary"
         >
           Budget gauge
         </h2>
@@ -64,11 +64,11 @@ export function BudgetGaugeCard({
         />
       ) : error ? (
         <div className="h-[192px] flex flex-col items-center justify-center text-center gap-gutter-sm">
-          <CircleAlert size={28} aria-hidden="true" className="text-light-error dark:text-dark-error" />
-          <p className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+          <CircleAlert size={28} aria-hidden="true" className="text-danger" />
+          <p className="font-label text-label-md text-primary">
             Budget data unavailable
           </p>
-          <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="font-body text-label-sm text-secondary">
             Monthly category limits could not be loaded.
           </p>
           <button
@@ -87,12 +87,12 @@ export function BudgetGaugeCard({
           <CircleAlert
             size={28}
             aria-hidden="true"
-            className="text-light-on-surface-variant dark:text-dark-on-surface-variant"
+            className="text-secondary"
           />
-          <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          <p className="font-title text-title-md text-primary">
             No budgets set this month
           </p>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-sm">
+          <p className="font-body text-body-md text-secondary max-w-sm">
             Set category limits to track how much of each budget you have used.
           </p>
           <Link
@@ -108,10 +108,10 @@ export function BudgetGaugeCard({
       ) : (
         <div className="flex flex-col items-center gap-gutter-md">
           <div className="flex w-full flex-col items-center gap-gutter-xs">
-            <span className="font-display text-display-md-mobile md:text-display-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+            <span className="font-display text-display-md-mobile md:text-display-md text-primary tabular-nums">
               {formatPercentWhole(utilisation)}
             </span>
-            <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <span className="font-label text-label-sm text-secondary">
               {formatMoneyCompact(spent)} spent of {formatMoneyCompact(limit)} limit
             </span>
             <ChartSurface
@@ -125,36 +125,36 @@ export function BudgetGaugeCard({
           <div className="w-full flex flex-wrap items-center justify-between gap-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm">
             {topBudget ? (
               <div className="flex flex-col min-w-0">
-                <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span className="font-label text-label-sm text-secondary">
                   Highest category
                 </span>
-                <span className="font-label text-label-md font-semibold text-light-on-surface dark:text-dark-on-surface break-words">
+                <span className="font-label text-label-md font-semibold text-primary break-words">
                   {topBudget.category_name}
                 </span>
-                <span className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                <span className="font-body text-label-sm text-secondary tabular-nums">
                   {formatMoneyCompact(topBudget.spent_amount)} of{" "}
-                  {formatMoneyCompact(topBudget.limit_amount)} Â·{" "}
+                  {formatMoneyCompact(topBudget.limit_amount)}{" · "}
                   {formatPercentWhole(topBudget.percent_used)}
                 </span>
               </div>
             ) : null}
             <div className="flex flex-col items-end text-right">
-              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span className="font-label text-label-sm text-secondary">
                 Remaining
               </span>
               <span
                 className={cn(
                   "font-title text-title-md tabular-nums",
                   Number(budgetData.total_remaining) < 0
-                    ? "text-light-error dark:text-dark-error"
-                    : "text-light-on-surface dark:text-dark-on-surface",
+                    ? "text-danger"
+                    : "text-primary",
                 )}
                 title={formatMoney(budgetData.total_remaining)}
               >
                 {formatMoneyCompact(budgetData.total_remaining)}
               </span>
               {overCount > 0 && (
-                <span className="font-label text-label-sm text-light-error dark:text-dark-error">
+                <span className="font-label text-label-sm text-danger">
                   {overCount} over limit
                 </span>
               )}

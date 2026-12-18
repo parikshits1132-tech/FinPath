@@ -42,7 +42,7 @@ const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue focus-visible:ring-offset-2 focus-visible:ring-offset-light-surface dark:focus-visible:ring-offset-dark-surface";
 
 const ICON_BUTTON =
-  "inline-flex items-center justify-center w-target-min h-target-min rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-control-tap";
+  "inline-flex items-center justify-center w-target-min h-target-min rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-secondary hover:text-primary transition-colors duration-control-tap";
 
 /* ── Desktop pill navigation ─────────────────────────────────────────── */
 function DesktopPillNav() {
@@ -52,7 +52,7 @@ function DesktopPillNav() {
   return (
     <nav
       aria-label="Primary"
-      className="hidden lg:flex items-center justify-self-center gap-0.5 liquid-glass p-1 rounded-full"
+      className="hidden xl:flex items-center justify-self-center gap-0.5 liquid-glass p-1 rounded-full"
     >
       {DESKTOP_PILLS.map((item) => {
         const active = isActivePath(location.pathname, item.to);
@@ -62,11 +62,11 @@ function DesktopPillNav() {
             to={item.to}
             end={item.to === "/dashboard"}
             className={cn(
-              "relative inline-flex items-center justify-center min-h-target-min px-gutter-lg py-gutter-sm rounded-full font-label text-label-md transition-colors duration-control-tap",
+              "relative inline-flex items-center justify-center whitespace-nowrap min-h-target-min px-gutter-md 2xl:px-gutter-lg py-gutter-sm rounded-full font-label text-label-md transition-colors duration-control-tap",
               FOCUS_RING,
               active
                 ? "text-light-inverse-on-surface dark:text-dark-inverse-on-surface"
-                : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface",
+                : "text-secondary hover:text-primary",
             )}
           >
             {active && (
@@ -93,7 +93,7 @@ function TabletRail() {
   return (
     <aside
       aria-label="Tablet rail navigation"
-      className="hidden md:flex lg:hidden flex-col items-center justify-between py-gutter-sm px-gutter-xs rounded-xl liquid-glass shrink-0"
+      className="hidden md:flex xl:hidden flex-col items-center justify-between py-gutter-sm px-gutter-xs rounded-xl liquid-glass shrink-0"
     >
       <div className="flex flex-col items-center gap-gutter-sm">
         <Link
@@ -121,7 +121,7 @@ function TabletRail() {
                 FOCUS_RING,
                 active
                   ? "bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface"
-                  : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface",
+                  : "text-secondary hover:text-primary",
               )}
             >
               <Icon size={20} aria-hidden="true" />
@@ -135,7 +135,7 @@ function TabletRail() {
         title="Sign out"
         onClick={logout}
         className={cn(
-          "w-target-min h-target-min rounded-full inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-control-tap",
+          "w-target-min h-target-min rounded-full inline-flex items-center justify-center text-secondary hover:text-primary transition-colors duration-control-tap",
           FOCUS_RING,
         )}
       >
@@ -167,7 +167,7 @@ function MobileTabBar() {
               FOCUS_RING,
               active
                 ? "bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface"
-                : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface",
+                : "text-secondary hover:text-primary",
             )}
           >
             <Icon size={20} aria-hidden="true" />
@@ -218,7 +218,7 @@ export default function AppLayout() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased relative overflow-x-hidden transition-colors duration-control-tap">
+    <div className="min-h-screen bg-light-background dark:bg-dark-background text-primary dark:text-primary font-body antialiased relative overflow-x-hidden transition-colors duration-control-tap">
       {/* Ambient Drifting Orbs Behind Liquid Glass */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="orb-a absolute -top-24 -left-16 w-[500px] h-[500px] rounded-full bg-accent-blue/15 blur-3xl" />
@@ -234,7 +234,7 @@ export default function AppLayout() {
           {/* Main Column */}
           <div className="flex-1 min-w-0 flex flex-col gap-gutter-xl">
             {/* Top Navigation Bar */}
-            <header className="grid grid-cols-[auto_1fr_auto] items-center gap-gutter-lg">
+            <header className="grid grid-cols-[auto_1fr_auto] items-center gap-gutter-sm sm:gap-gutter-lg">
               {/* Finpath Horizontal Lockup */}
               <Link
                 to="/dashboard"
@@ -244,7 +244,7 @@ export default function AppLayout() {
                   FOCUS_RING,
                 )}
               >
-                <FinpathLogo variant="lockup" size={32} />
+                <FinpathLogo variant="lockup" size={32} wordmarkClassName="hidden sm:inline" />
               </Link>
 
               <DesktopPillNav />
@@ -297,7 +297,7 @@ export default function AppLayout() {
                     className="!w-[min(360px,calc(100vw-24px))] !rounded-xl !border-light-outline-variant dark:!border-dark-outline-variant !bg-light-surface-container-lowest dark:!bg-dark-surface-container-low !p-gutter-md !shadow-[0_12px_40px_rgba(16,24,40,0.14)]"
                   >
                     <div className="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant">
-                      <strong className="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                      <strong className="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary">
                         <Sparkles size={15} aria-hidden="true" className="text-accent-blue" />
                         Latest observations
                       </strong>
@@ -315,7 +315,7 @@ export default function AppLayout() {
                       </span>
                     </div>
                     {insights.length === 0 ? (
-                      <p className="py-gutter-md font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      <p className="py-gutter-md font-body text-body-md text-secondary">
                         No observations yet for this month. Import statements or set budgets to
                         surface alerts.
                       </p>
@@ -327,10 +327,10 @@ export default function AppLayout() {
                             to="/insights"
                             className="flex flex-col gap-0.5 px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-accent-blue transition-colors duration-control-tap"
                           >
-                            <strong className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                            <strong className="font-label text-label-md text-primary">
                               {item.title}
                             </strong>
-                            <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            <p className="font-body text-label-sm text-secondary">
                               {item.message}
                             </p>
                           </Link>
@@ -339,7 +339,7 @@ export default function AppLayout() {
                     )}
                     <Link
                       to="/insights"
-                      className="inline-flex items-center justify-center min-h-target-min mt-gutter-xs w-full rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:border-accent-blue transition-colors duration-control-tap"
+                      className="inline-flex items-center justify-center min-h-target-min mt-gutter-xs w-full rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-primary hover:border-accent-blue transition-colors duration-control-tap"
                     >
                       Open AI insights
                     </Link>
@@ -353,7 +353,7 @@ export default function AppLayout() {
                       aria-label="Account & sign out"
                       title={user?.full_name ?? "Account"}
                       className={cn(
-                        "inline-flex items-center justify-center w-target-min h-target-min rounded-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant shadow-sm bg-light-primary dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary font-label text-label-md font-semibold",
+                        "inline-flex items-center justify-center w-target-min h-target-min rounded-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant shadow-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md font-semibold",
                         FOCUS_RING,
                       )}
                     >
@@ -365,10 +365,10 @@ export default function AppLayout() {
                     className="!min-w-[230px] !rounded-xl !border-light-outline-variant dark:!border-dark-outline-variant !bg-light-surface-container-lowest dark:!bg-dark-surface-container-low !p-gutter-xs !shadow-[0_12px_40px_rgba(16,24,40,0.14)]"
                   >
                     <DropdownMenuLabel className="!px-gutter-sm !py-gutter-sm">
-                      <span className="font-label text-label-md font-semibold text-light-on-surface dark:text-dark-on-surface">
+                      <span className="font-label text-label-md font-semibold text-primary">
                         {user?.full_name ?? "FinPath user"}
                       </span>
-                      <span className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      <span className="font-body text-label-sm text-secondary">
                         {user?.email ?? ""}
                       </span>
                     </DropdownMenuLabel>
@@ -379,7 +379,7 @@ export default function AppLayout() {
                         <DropdownMenuItem key={item.to} asChild>
                           <Link
                             to={item.to}
-                            className="!flex !items-center !gap-gutter-sm !px-gutter-sm !py-gutter-sm !min-h-target-min !rounded !font-label !text-label-md !text-light-on-surface dark:!text-dark-on-surface"
+                            className="!flex !items-center !gap-gutter-sm !px-gutter-sm !py-gutter-sm !min-h-target-min !rounded !font-label !text-label-md text-primary"
                           >
                             <Icon size={16} aria-hidden="true" />
                             {item.label}
@@ -390,7 +390,7 @@ export default function AppLayout() {
                     <DropdownMenuSeparator className="!bg-light-outline-variant dark:!bg-dark-outline-variant" />
                     <DropdownMenuItem
                       onSelect={logout}
-                      className="!flex !items-center !gap-gutter-sm !px-gutter-sm !py-gutter-sm !min-h-target-min !rounded !font-label !text-label-md !text-light-error dark:!text-dark-error"
+                      className="!flex !items-center !gap-gutter-sm !px-gutter-sm !py-gutter-sm !min-h-target-min !rounded !font-label !text-label-md !text-danger"
                     >
                       <LogOut size={16} aria-hidden="true" />
                       Sign out

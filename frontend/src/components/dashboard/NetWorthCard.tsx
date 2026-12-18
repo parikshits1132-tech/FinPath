@@ -67,7 +67,7 @@ export function NetWorthCard({ loading, error, onRetry, latest, changePercent }:
       style={{ animationDelay: "60ms" }}
     >
       <header className="flex items-center justify-between gap-gutter-md">
-        <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+        <h2 className="font-title text-title-md text-primary">
           Net worth
         </h2>
         <Link to="/net-worth" aria-label="Open net worth" className={cn(ICON_LINK, FOCUS_RING)}>
@@ -86,8 +86,8 @@ export function NetWorthCard({ loading, error, onRetry, latest, changePercent }:
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center text-center gap-gutter-sm py-shell-pad flex-1">
-          <CircleAlert size={28} aria-hidden="true" className="text-light-error dark:text-dark-error" />
-          <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          <CircleAlert size={28} aria-hidden="true" className="text-danger" />
+          <p className="font-title text-title-md text-primary">
             Net worth unavailable
           </p>
           <button
@@ -103,10 +103,10 @@ export function NetWorthCard({ loading, error, onRetry, latest, changePercent }:
         </div>
       ) : !latest ? (
         <div className="flex flex-col items-center justify-center text-center gap-gutter-sm py-shell-pad flex-1">
-          <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          <p className="font-title text-title-md text-primary">
             No snapshot yet
           </p>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="font-body text-body-md text-secondary">
             Record a monthly snapshot to track assets, liabilities and net worth.
           </p>
           <Link
@@ -120,10 +120,10 @@ export function NetWorthCard({ loading, error, onRetry, latest, changePercent }:
           </Link>
         </div>
       ) : (
-        <div className="flex flex-col justify-between gap-gutter-xl flex-1">
+        <div className="flex flex-1 flex-col gap-gutter-lg">
           <div className="flex flex-wrap items-center gap-gutter-md">
             <span
-              className="font-display text-display-xl-mobile md:text-display-xl text-light-on-surface dark:text-dark-on-surface tabular-nums"
+              className="font-display text-display-xl-mobile md:text-display-xl text-primary tabular-nums"
               title={formatMoney(latest.net_worth)}
             >
               {formatBigMoney(latest.net_worth)}
@@ -148,14 +148,14 @@ export function NetWorthCard({ loading, error, onRetry, latest, changePercent }:
             )}
           </div>
 
-          <div className="flex flex-col gap-gutter-lg">
+          <div className="flex flex-col gap-gutter-md">
             {bars.map((bar) => (
               <div key={bar.key} className="flex flex-col gap-gutter-sm">
                 <div className="flex items-center justify-between gap-gutter-sm">
-                  <span className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span className="font-body text-body-md text-secondary">
                     {bar.label}
                   </span>
-                  <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                  <span className="font-title text-title-md text-primary tabular-nums">
                     {bar.value}
                   </span>
                 </div>
@@ -169,7 +169,7 @@ export function NetWorthCard({ loading, error, onRetry, latest, changePercent }:
             ))}
           </div>
 
-          <p className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="mt-auto pt-gutter-xs font-label text-label-sm text-secondary">
             Snapshot · {formatMonth(latest.snapshot_month)}
           </p>
         </div>

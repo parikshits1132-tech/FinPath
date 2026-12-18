@@ -38,7 +38,7 @@ export function RecentTransactionsCard({
     <article
       className={cn(
         CARD_BASE,
-        "card-fade-rise md:col-span-8 lg:col-span-12 flex flex-col gap-gutter-md",
+        "card-fade-rise md:col-span-8 lg:col-span-8 flex flex-col gap-gutter-md",
       )}
       style={{ animationDelay: "480ms" }}
       aria-labelledby="recent-transactions-title"
@@ -47,11 +47,11 @@ export function RecentTransactionsCard({
         <div className="flex flex-col gap-0.5">
           <h2
             id="recent-transactions-title"
-            className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface"
+            className="font-title text-title-md text-primary"
           >
             Recent transactions
           </h2>
-          <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <p className="font-body text-label-sm text-secondary">
             Latest ledger entries, transfers excluded from income and expense totals
           </p>
         </div>
@@ -66,7 +66,7 @@ export function RecentTransactionsCard({
             value={accountFilter}
             onChange={(event) => onAccountFilterChange(event.target.value)}
             className={cn(
-              "min-h-target-min rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg pr-8 font-label text-label-md text-light-on-surface dark:text-dark-on-surface shadow-sm",
+              "min-h-target-min rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg pr-8 font-label text-label-md text-primary shadow-sm",
               FOCUS_RING,
             )}
           >
@@ -98,8 +98,8 @@ export function RecentTransactionsCard({
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center text-center gap-gutter-sm py-gutter-xl">
-          <CircleAlert size={28} aria-hidden="true" className="text-light-error dark:text-dark-error" />
-          <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          <CircleAlert size={28} aria-hidden="true" className="text-danger" />
+          <p className="font-title text-title-md text-primary">
             Recent transactions unavailable
           </p>
           <button
@@ -118,14 +118,14 @@ export function RecentTransactionsCard({
           <CircleAlert
             size={28}
             aria-hidden="true"
-            className="text-light-on-surface-variant dark:text-dark-on-surface-variant"
+            className="text-secondary"
           />
-          <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          <p className="font-title text-title-md text-primary">
             {selectedAccount
               ? `No recent entries for ${selectedAccount.name}`
               : "No transactions recorded yet"}
           </p>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
+          <p className="font-body text-body-md text-secondary max-w-md">
             {selectedAccount
               ? "Choose another account or view the full ledger."
               : "Import a bank statement or add a transaction to start tracking income and spending."}
@@ -133,7 +133,7 @@ export function RecentTransactionsCard({
           <Link
             to="/imports"
             className={cn(
-              "inline-flex items-center gap-gutter-xs min-h-target-min px-gutter-lg py-gutter-xs rounded-full bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-surface font-label text-label-sm",
+              "inline-flex items-center gap-gutter-xs min-h-target-min px-gutter-lg py-gutter-xs rounded-full bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-label text-label-sm",
               FOCUS_RING,
             )}
           >
@@ -158,17 +158,17 @@ export function RecentTransactionsCard({
                       "inline-flex items-center justify-center w-10 h-10 rounded-full shrink-0",
                       isCredit
                         ? "bg-success-container text-on-success-container"
-                        : "bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant",
+                        : "bg-light-surface-container dark:bg-dark-surface-container text-secondary",
                     )}
                     aria-hidden="true"
                   >
                     {isCredit ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
                   </span>
                   <div className="min-w-0">
-                    <p className="font-label text-label-md font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
+                    <p className="font-label text-label-md font-semibold text-primary truncate">
                       {title}
                     </p>
-                    <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                    <p className="font-body text-label-sm text-secondary truncate">
                       {transaction.category_name ?? "Uncategorised"}
                       {" · "}
                       {transaction.account_name}
@@ -182,8 +182,8 @@ export function RecentTransactionsCard({
                   className={cn(
                     "font-title text-title-md tabular-nums shrink-0",
                     isCredit
-                      ? "text-success dark:text-accent-green"
-                      : "text-light-on-surface dark:text-dark-on-surface",
+                      ? "text-success"
+                      : "text-primary",
                   )}
                 >
                   {signedAmount}
